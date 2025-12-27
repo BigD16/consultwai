@@ -48,6 +48,11 @@ class Settings(BaseSettings):
             self.FRONTEND_HOST
         ]
 
+    LLM_ENDPOINT: HttpUrl = "http://localhost:1234/v1/chat/completions"
+    LLM_MODEL: str = "meta-llama-3.1-8b-instruct-hf"
+    LLM_API_KEY: str | None = None
+    LLM_TIMEOUT_SECONDS: int = 60
+
     PROJECT_NAME: str
     SENTRY_DSN: HttpUrl | None = None
     POSTGRES_SERVER: str
