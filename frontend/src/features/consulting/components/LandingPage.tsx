@@ -48,7 +48,7 @@ function LandingPage({ onStartIntake, onOpenChat, onViewProposal }: LandingPageP
     <div className="landing">
       <div className="landing-hero card">
         <div className="hero-text">
-          <div className="pill">Drake IT Consulting · Medical Practices</div>
+          <div className="pill">ConsultWAI · Medical Practices</div>
           <h1>
             Smooth discovery to proposal in one workspace built for consults.
           </h1>

@@ -26,14 +26,19 @@ export function AppSidebar() {
     : baseItems
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="px-4 py-6 group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:items-center">
-        <Logo variant="responsive" />
+    <Sidebar collapsible="icon" className="border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+      <SidebarHeader className="px-4 py-6 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
+        <div className="flex flex-col gap-1">
+          <Logo variant="responsive" />
+          <p className="text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]:hidden">
+            Secure workspace for ConsultWAI clients.
+          </p>
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <Main items={items} />
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border/60">
         <SidebarAppearance />
         <User user={currentUser} />
       </SidebarFooter>

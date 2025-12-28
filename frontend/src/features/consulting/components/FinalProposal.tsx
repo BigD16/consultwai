@@ -1,16 +1,19 @@
 import { useState } from "react"
 
-import { requestProposal } from "../api"
+import { requestProposal, saveProposalDraft } from "../api"
 
 function FinalProposal() {
   const [summary, setSummary] = useState("")
   const [proposal, setProposal] = useState("")
   const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveMessage, setSaveMessage] = useState("")
   const [copyLabel, setCopyLabel] = useState("Copy proposal")
 
   const generateProposal = async () => {
     setLoading(true)
     setCopyLabel("Copy proposal")
+    setSaveMessage("")
 
     const enrichedSummary = `${summary}
 
@@ -48,6 +51,24 @@ Please create a client-facing IT proposal. Include:
       window.setTimeout(() => setCopyLabel("Copy proposal"), 1500)
     } catch {
       setCopyLabel("Copy failed")
+    }
+  }
+
+  const handleSave = async () => {
+    if (!proposal) return
+    setSaving(true)
+    setSaveMessage("")
+    try {
+      const title =
+        summary.trim().split("\n")[0]?.slice(0, 100) ||
+        "Consulting proposal draft"
+      await saveProposalDraft({ title, content: proposal })
+      setSaveMessage("Saved to workspace")
+      setTimeout(() => setSaveMessage(""), 2000)
+    } catch {
+      setSaveMessage("Save failed. Check your connection.")
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -103,13 +124,22 @@ Please create a client-facing IT proposal. Include:
               <div className="eyebrow">Generated proposal</div>
               <h3>Client-ready draft</h3>
             </div>
-            <span className="muted">Review, tweak tone, then send.</span>
+            <span className="muted">Review, tweak tone, then save.</span>
           </div>
           <pre>{proposal}</pre>
           <div className="button-row" style={{ marginTop: "10px" }}>
             <button className="btn secondary" type="button" onClick={copyProposal}>
               {copyLabel}
             </button>
+            <button
+              className="btn primary"
+              type="button"
+              onClick={handleSave}
+              disabled={saving}
+            >
+              {saving ? "Saving..." : "Save draft to workspace"}
+            </button>
+            {saveMessage && <span className="muted">{saveMessage}</span>}
           </div>
         </div>
       )}

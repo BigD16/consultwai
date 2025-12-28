@@ -51,7 +51,7 @@ export const Route = createFileRoute("/signup")({
   head: () => ({
     meta: [
       {
-        title: "Sign Up - FastAPI Cloud",
+        title: "Join ConsultWAI",
       },
     ],
   }),
@@ -87,7 +87,13 @@ function SignUp() {
           className="flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Create an account</h1>
+            <p className="text-sm uppercase tracking-[0.3em] text-primary">
+              ConsultWAI Access
+            </p>
+            <h1 className="text-2xl font-semibold">Create your workspace</h1>
+            <p className="text-muted-foreground text-sm">
+              Spin up an account to collaborate with the consulting team.
+            </p>
           </div>
 
           <div className="grid gap-4">

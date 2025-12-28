@@ -35,3 +35,13 @@ export async function requestProposal(intakeSummary: string): Promise<string> {
   )
   return response.data.proposal
 }
+
+export async function saveProposalDraft(payload: { title: string; content: string }) {
+  const response = await axios.post<{
+    id: string
+    title: string
+    content: string
+    created_at: string
+  }>(`${apiRoot}/proposal_drafts`, payload, { headers: authHeaders() })
+  return response.data
+}

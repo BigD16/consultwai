@@ -1,10 +1,13 @@
+from datetime import datetime
 from typing import Any
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-
+from app.api.deps import CurrentUser, SessionDep
 from app.core.config import settings
+from app.models import ProposalDraft, ProposalDraftPublic
 
 router = APIRouter(prefix="/consulting", tags=["consulting"])
 
@@ -89,6 +92,18 @@ class ProposalRequest(BaseModel):
 
 class ProposalResponse(BaseModel):
     proposal: str
+
+
+class ProposalDraftSaveRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1)
+
+
+class ProposalDraftSaveResponse(BaseModel):
+    id: UUID
+    title: str
+    content: str
+    created_at: datetime
 
 
 def _build_headers() -> dict[str, str]:
@@ -178,3 +193,28 @@ async def ask_compat(req: ChatRequest) -> ChatResponse:
     """
     answer = await call_model(SYSTEM_CHAT, req.prompt)
     return ChatResponse(response=answer)
+
+
+@router.post("/proposal_drafts", response_model=ProposalDraftSaveResponse)
+def save_proposal_draft(
+    req: ProposalDraftSaveRequest,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> ProposalDraftSaveResponse:
+    """
+    Persist the final proposal draft for the current user.
+    """
+    draft = ProposalDraft(
+        title=req.title,
+        content=req.content,
+        owner_id=current_user.id,
+    )
+    session.add(draft)
+    session.commit()
+    session.refresh(draft)
+    return ProposalDraftSaveResponse(
+        id=draft.id,
+        title=draft.title,
+        content=draft.content,
+        created_at=draft.created_at,
+    )

@@ -1,12 +1,5 @@
 import type { ReactNode } from "react"
-import {
-  FaClipboardList,
-  FaCog,
-  FaComments,
-  FaFileAlt,
-  FaRocket,
-  FaTools,
-} from "react-icons/fa"
+import { FaClipboardList, FaComments, FaFileAlt, FaRocket } from "react-icons/fa"
 
 import type { WorkspacePage } from "../ConsultingApp"
 
@@ -28,24 +21,22 @@ function Layout({ page, setPage, goLanding, children }: LayoutProps) {
   const navItems: NavItem[] = [
     {
       id: "intake",
-      label: "Client Intake",
-      hint: "Guided discovery during the call.",
+      label: "Intake",
+      hint: "Guided discovery.",
       icon: <FaClipboardList />,
     },
     {
       id: "proposal",
       label: "Final Proposal",
-      hint: "Turn notes into a client deliverable.",
+      hint: "Turn notes into a deliverable.",
       icon: <FaFileAlt />,
     },
     {
       id: "chat",
-      label: "Chat",
-      hint: "Ask the agent mid-conversation.",
+      label: "Chat / Notes",
+      hint: "Ask the agent mid-call.",
       icon: <FaComments />,
     },
-    { id: "tools", label: "Tools", hint: "Utilities coming soon.", icon: <FaTools /> },
-    { id: "settings", label: "Settings", hint: "Workspace preferences.", icon: <FaCog /> },
   ]
 
   const active = navItems.find((item) => item.id === page)
@@ -54,10 +45,10 @@ function Layout({ page, setPage, goLanding, children }: LayoutProps) {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">D</div>
+          <div className="brand-mark">CW</div>
           <div>
-            <div className="brand-name">Drake IT Consultant</div>
-            <div className="muted">Medical practice specialist</div>
+            <div className="brand-name">ConsultWAI Agent</div>
+            <div className="muted">Medical & security consulting</div>
           </div>
         </div>
 

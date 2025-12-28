@@ -60,7 +60,7 @@ export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
       {
-        title: "Reset Password - FastAPI Cloud",
+        title: "Reset Password - ConsultWAI",
       },
     ],
   }),
@@ -104,7 +104,13 @@ function ResetPassword() {
           className="flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Reset Password</h1>
+            <p className="text-sm uppercase tracking-[0.3em] text-primary">
+              ConsultWAI Access
+            </p>
+            <h1 className="text-2xl font-semibold">Reset your password</h1>
+            <p className="text-muted-foreground text-sm">
+              Choose a strong new password to continue.
+            </p>
           </div>
 
           <div className="grid gap-4">

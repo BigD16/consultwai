@@ -44,7 +44,7 @@ export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
       {
-        title: "Log In - FastAPI Cloud",
+        title: "Log In - ConsultWAI",
       },
     ],
   }),
@@ -67,7 +67,6 @@ function Login() {
     loginMutation.mutate(data)
   }
 
-
   return (
     <AuthLayout>
       <Form {...form}>
@@ -76,7 +75,13 @@ function Login() {
           className="flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Login to your account</h1>
+            <p className="text-sm uppercase tracking-[0.3em] text-primary">
+              ConsultWAI Access
+            </p>
+            <h1 className="text-2xl font-semibold">Welcome back</h1>
+            <p className="text-muted-foreground text-sm">
+              Sign in to manage your AI ops workspace.
+            </p>
           </div>
 
           <div className="grid gap-4">

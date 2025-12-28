@@ -1,11 +1,6 @@
 import { Link } from "@tanstack/react-router"
 
-import { useTheme } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
-import icon from "/assets/images/fastapi-icon.svg"
-import iconLight from "/assets/images/fastapi-icon-light.svg"
-import logo from "/assets/images/fastapi-logo.svg"
-import logoLight from "/assets/images/fastapi-logo-light.svg"
 
 interface LogoProps {
   variant?: "full" | "icon" | "responsive"
@@ -18,38 +13,55 @@ export function Logo({
   className,
   asLink = true,
 }: LogoProps) {
-  const { resolvedTheme } = useTheme()
-  const isDark = resolvedTheme === "dark"
+  const wordmark = (
+    <div
+      className={cn(
+        "inline-flex items-center gap-1 text-foreground",
+        "font-semibold tracking-tight",
+        className,
+      )}
+    >
+      <span className="text-base sm:text-lg">Consult</span>
+      <span className="bg-gradient-to-r from-[#2bd2c8] via-[#5fe0ff] to-[#8b5cf6] bg-clip-text text-base sm:text-lg text-transparent">
+        WAI
+      </span>
+    </div>
+  )
 
-  const fullLogo = isDark ? logoLight : logo
-  const iconLogo = isDark ? iconLight : icon
+  const mark = (
+    <div
+      className={cn(
+        "size-9 rounded-2xl bg-gradient-to-br from-[#2bd2c8] via-[#5fe0ff] to-[#7c3aed] p-[2px] shadow-lg shadow-[#2bd2c824]",
+        "transition-transform duration-300 group-hover:rotate-3 group-hover:scale-105",
+        className,
+      )}
+    >
+      <div className="flex size-full items-center justify-center rounded-xl bg-background text-sm font-semibold text-foreground">
+        CW
+      </div>
+    </div>
+  )
 
   const content =
     variant === "responsive" ? (
       <>
-        <img
-          src={fullLogo}
-          alt="FastAPI"
-          className={cn(
-            "h-6 w-auto group-data-[collapsible=icon]:hidden",
-            className,
-          )}
-        />
-        <img
-          src={iconLogo}
-          alt="FastAPI"
-          className={cn(
-            "size-5 hidden group-data-[collapsible=icon]:block",
-            className,
-          )}
-        />
+        <div className="flex items-center gap-2 group-data-[collapsible=icon]:hidden">
+          {mark}
+          {wordmark}
+        </div>
+        <div className="hidden group-data-[collapsible=icon]:block">{mark}</div>
       </>
     ) : (
-      <img
-        src={variant === "full" ? fullLogo : iconLogo}
-        alt="FastAPI"
-        className={cn(variant === "full" ? "h-6 w-auto" : "size-5", className)}
-      />
+      <div className="group inline-flex items-center gap-2">
+        {variant === "full" ? (
+          <>
+            {mark}
+            {wordmark}
+          </>
+        ) : (
+          mark
+        )}
+      </div>
     )
 
   if (!asLink) {

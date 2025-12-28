@@ -1,6 +1,8 @@
 import uuid
+from datetime import datetime
 
 from pydantic import EmailStr
+from sqlalchemy import Column, DateTime, Text, func
 from sqlmodel import Field, Relationship, SQLModel
 
 
@@ -79,6 +81,35 @@ class Item(ItemBase, table=True):
         foreign_key="user.id", nullable=False, ondelete="CASCADE"
     )
     owner: User | None = Relationship(back_populates="items")
+
+
+class ProposalDraftBase(SQLModel):
+    title: str = Field(min_length=1, max_length=255)
+    content: str = Field(sa_column=Column(Text), min_length=1)
+
+
+class ProposalDraft(ProposalDraftBase, table=True):
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(
+        foreign_key="user.id", nullable=False, ondelete="CASCADE"
+    )
+    created_at: datetime = Field(
+        sa_column=Column(
+            DateTime(timezone=True),
+            nullable=False,
+            server_default=func.now(),
+        )
+    )
+
+
+class ProposalDraftCreate(ProposalDraftBase):
+    pass
+
+
+class ProposalDraftPublic(ProposalDraftBase):
+    id: uuid.UUID
+    owner_id: uuid.UUID
+    created_at: datetime
 
 
 # Properties to return via API, id is always required

@@ -42,7 +42,7 @@ export const Route = createFileRoute("/recover-password")({
   head: () => ({
     meta: [
       {
-        title: "Recover Password - FastAPI Cloud",
+        title: "Recover Password - ConsultWAI",
       },
     ],
   }),
@@ -85,7 +85,13 @@ function RecoverPassword() {
           className="flex flex-col gap-6"
         >
           <div className="flex flex-col items-center gap-2 text-center">
-            <h1 className="text-2xl font-bold">Password Recovery</h1>
+            <p className="text-sm uppercase tracking-[0.3em] text-primary">
+              ConsultWAI Access
+            </p>
+            <h1 className="text-2xl font-semibold">Password recovery</h1>
+            <p className="text-muted-foreground text-sm">
+              We will send a reset link if your account exists.
+            </p>
           </div>
 
           <div className="grid gap-4">
