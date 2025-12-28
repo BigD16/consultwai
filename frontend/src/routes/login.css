@@ -33,9 +33,9 @@
 .login-bg__gradient {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.2), transparent 40%),
-    radial-gradient(circle at 80% 10%, rgba(34, 197, 94, 0.18), transparent 35%),
-    linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(10, 20, 40, 0.9));
+  background: radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.16), transparent 40%),
+    radial-gradient(circle at 80% 10%, rgba(0, 0, 0, 0.18), transparent 35%),
+    linear-gradient(135deg, rgba(16, 17, 22, 0.92), rgba(8, 10, 14, 0.92));
   filter: blur(6px);
   animation: loginGradientShift 18s ease-in-out infinite;
 }
@@ -43,8 +43,8 @@
 .login-bg__bloom {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 65% 60%, rgba(56, 189, 248, 0.24), transparent 40%),
-    radial-gradient(circle at 30% 70%, rgba(124, 58, 237, 0.2), transparent 35%);
+  background: radial-gradient(circle at 65% 60%, rgba(255, 255, 255, 0.18), transparent 40%),
+    radial-gradient(circle at 30% 70%, rgba(0, 0, 0, 0.2), transparent 35%);
   animation: loginBloomPulse 14s ease-in-out infinite;
 }
 
@@ -57,9 +57,9 @@
 }
 
 .login-side-bg {
-  background: radial-gradient(circle at 18% 25%, rgba(37, 99, 235, 0.16), transparent 35%),
-    radial-gradient(circle at 80% 30%, rgba(124, 58, 237, 0.16), transparent 30%),
-    linear-gradient(180deg, rgba(12, 19, 40, 0.9), rgba(8, 14, 28, 0.95));
+  background: radial-gradient(circle at 18% 25%, rgba(255, 255, 255, 0.1), transparent 35%),
+    radial-gradient(circle at 80% 30%, rgba(0, 0, 0, 0.18), transparent 30%),
+    linear-gradient(180deg, rgba(12, 13, 18, 0.92), rgba(8, 9, 12, 0.96));
 }
 
 .login-card {

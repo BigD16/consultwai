@@ -16,7 +16,7 @@ export function Logo({
   const wordmark = (
     <div
       className={cn(
-        "inline-flex items-center gap-1 text-foreground",
+        "inline-flex items-center gap-1 text-primary",
         "font-semibold tracking-tight",
         className,
       )}

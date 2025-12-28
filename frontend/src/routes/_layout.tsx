@@ -31,9 +31,6 @@ function Layout() {
             <span className="text-xs uppercase tracking-[0.25em] text-primary">
               ConsultWAI
             </span>
-            <span className="text-sm text-muted-foreground">
-              Control surface
-            </span>
           </div>
         </header>
         <main className="flex-1 p-6 md:p-8">

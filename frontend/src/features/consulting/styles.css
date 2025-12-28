@@ -1,12 +1,12 @@
 .consulting-app {
   --bg: var(--background);
-  --panel: var(--card);
-  --panel-alt: color-mix(in srgb, var(--card) 80%, var(--muted) 20%);
-  --text: var(--foreground);
-  --muted: var(--muted-foreground);
-  --border: var(--border);
-  --accent: var(--primary);
-  --accent-strong: color-mix(in srgb, var(--primary) 70%, var(--accent) 30%);
+  --panel: color-mix(in srgb, var(--card) 88%, #0c0d12 12%);
+  --panel-alt: color-mix(in srgb, var(--card) 82%, var(--muted) 18%);
+  --text: color-mix(in srgb, var(--foreground) 92%, #ffffff 8%);
+  --muted: color-mix(in srgb, var(--foreground) 60%, #cfd4dc 40%);
+  --border: color-mix(in srgb, var(--border) 75%, #ffffff 25%);
+  --accent: color-mix(in srgb, var(--primary) 55%, #f3f4f6 45%);
+  --accent-strong: color-mix(in srgb, var(--primary) 40%, #ffffff 60%);
   --radius: 16px;
   --shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
   min-height: 100vh;
@@ -88,7 +88,7 @@
 }
 
 .consulting-app .nav-button {
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, var(--accent) 30%);
   background: var(--panel-alt);
   color: inherit;
   padding: 12px;
@@ -101,13 +101,13 @@
 }
 
 .consulting-app .nav-button:hover {
-  background: color-mix(in srgb, var(--panel-alt) 80%, var(--accent) 20%);
-  border-color: var(--border);
+  background: color-mix(in srgb, var(--panel-alt) 65%, var(--accent) 35%);
+  border-color: color-mix(in srgb, var(--border) 65%, var(--accent) 35%);
 }
 
 .consulting-app .nav-button.active {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--primary) 30%, transparent));
-  border-color: color-mix(in srgb, var(--primary) 70%, var(--border) 30%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 40%, transparent), color-mix(in srgb, var(--primary) 50%, transparent));
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border) 45%);
 }
 
 .consulting-app .nav-label {
@@ -125,8 +125,8 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--primary) 15%, transparent);
-  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .consulting-app .sidebar-footer {
@@ -141,8 +141,8 @@
   align-items: center;
   padding: 10px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, var(--accent) 40%);
 }
 
 .consulting-app .main {
@@ -153,11 +153,28 @@
 }
 
 .consulting-app .card {
-  background: var(--panel);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 92%, #ffffff 8%);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, var(--accent) 35%);
   border-radius: var(--radius);
   padding: 20px;
   box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+/* Dark mode overrides: keep light mode unchanged */
+.dark .consulting-app {
+  --panel: #12131a;
+  --panel-alt: #181a22;
+  --text: #f1f2f7;
+  --muted: #c7ccd5;
+  --border: #2a2d37;
+  --accent: #dcdde3;
+  --accent-strong: #ffffff;
+}
+
+.dark .consulting-app .card {
+  background: color-mix(in srgb, var(--panel) 95%, #ffffff 5%);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, var(--accent) 40%);
 }
 
 .consulting-app .top-bar {
@@ -340,8 +357,8 @@
 }
 
 .consulting-app .hero-panel {
-  background: linear-gradient(170deg, rgba(37, 99, 235, 0.08), #ffffff);
-  border: 1px solid #d7def0;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--panel) 85%, #000 15%), color-mix(in srgb, var(--panel) 75%, #111 25%));
+  border: 1px solid color-mix(in srgb, var(--border) 70%, var(--accent) 30%);
   border-radius: var(--radius);
   padding: 18px;
   display: grid;
@@ -356,10 +373,10 @@
 .consulting-app .hero-flow {
   display: grid;
   gap: 10px;
-  background: #f3f6fb;
+  background: color-mix(in srgb, var(--panel-alt) 85%, #0c0d12 15%);
   border-radius: 14px;
   padding: 12px;
-  border: 1px solid #dfe6f2;
+  border: 1px solid color-mix(in srgb, var(--border) 65%, var(--accent) 35%);
 }
 
 .consulting-app .flow-step {
@@ -372,7 +389,7 @@
   width: 28px;
   height: 28px;
   border-radius: 10px;
-  background: rgba(37, 99, 235, 0.12);
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
   display: grid;
   place-items: center;
   font-weight: 700;

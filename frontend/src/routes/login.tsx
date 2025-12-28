@@ -102,7 +102,7 @@ function Login() {
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(onSubmit)}
-            className="login-card group relative flex flex-col gap-6 overflow-hidden rounded-2xl border border-border/70 bg-card/70 p-6 shadow-2xl backdrop-blur"
+            className="login-card group relative flex flex-col gap-6 overflow-hidden rounded-2xl border border-border/70 bg-card/90 p-6 shadow-2xl backdrop-blur"
           >
             <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent opacity-70" />
             <div className="flex flex-col items-center gap-2 text-center">
