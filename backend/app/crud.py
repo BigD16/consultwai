@@ -8,8 +8,13 @@ from app.models import Item, ItemCreate, User, UserCreate, UserUpdate
 
 
 def create_user(*, session: Session, user_create: UserCreate) -> User:
+    normalized_email = user_create.email.strip().lower()
     db_obj = User.model_validate(
-        user_create, update={"hashed_password": get_password_hash(user_create.password)}
+        user_create,
+        update={
+            "email": normalized_email,
+            "hashed_password": get_password_hash(user_create.password),
+        },
     )
     session.add(db_obj)
     session.commit()
@@ -20,6 +25,8 @@ def create_user(*, session: Session, user_create: UserCreate) -> User:
 def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> Any:
     user_data = user_in.model_dump(exclude_unset=True)
     extra_data = {}
+    if "email" in user_data and user_data["email"]:
+        user_data["email"] = user_data["email"].strip().lower()
     if "password" in user_data:
         password = user_data["password"]
         hashed_password = get_password_hash(password)
@@ -32,7 +39,7 @@ def update_user(*, session: Session, db_user: User, user_in: UserUpdate) -> Any:
 
 
 def get_user_by_email(*, session: Session, email: str) -> User | None:
-    statement = select(User).where(User.email == email)
+    statement = select(User).where(User.email == email.strip().lower())
     session_user = session.exec(statement).first()
     return session_user
 

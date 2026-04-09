@@ -65,7 +65,13 @@ export type UserCreate = {
     email: string;
     is_active?: boolean;
     is_superuser?: boolean;
+    account_type?: string;
     full_name?: (string | null);
+    company_name?: (string | null);
+    nickname?: (string | null);
+    phone_number?: (string | null);
+    profile_image_data?: (string | null);
+    client_id?: (string | null);
     password: string;
 };
 
@@ -73,7 +79,13 @@ export type UserPublic = {
     email: string;
     is_active?: boolean;
     is_superuser?: boolean;
+    account_type?: string;
     full_name?: (string | null);
+    company_name?: (string | null);
+    nickname?: (string | null);
+    phone_number?: (string | null);
+    profile_image_data?: (string | null);
+    client_id?: (string | null);
     id: string;
 };
 
@@ -81,6 +93,7 @@ export type UserRegister = {
     email: string;
     password: string;
     full_name?: (string | null);
+    company_name?: (string | null);
 };
 
 export type UsersPublic = {
@@ -92,13 +105,32 @@ export type UserUpdate = {
     email?: (string | null);
     is_active?: boolean;
     is_superuser?: boolean;
+    account_type?: (string | null);
     full_name?: (string | null);
+    company_name?: (string | null);
+    nickname?: (string | null);
+    phone_number?: (string | null);
+    profile_image_data?: (string | null);
+    client_id?: (string | null);
     password?: (string | null);
 };
 
 export type UserUpdateMe = {
     full_name?: (string | null);
     email?: (string | null);
+    company_name?: (string | null);
+    nickname?: (string | null);
+    phone_number?: (string | null);
+    profile_image_data?: (string | null);
+};
+
+export type ConsultantProfilePublic = {
+    full_name?: (string | null);
+    company_name?: (string | null);
+    nickname?: (string | null);
+    email?: (string | null);
+    phone_number?: (string | null);
+    profile_image_data?: (string | null);
 };
 
 export type ValidationError = {

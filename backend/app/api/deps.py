@@ -55,3 +55,19 @@ def get_current_active_superuser(current_user: CurrentUser) -> User:
             status_code=403, detail="The user doesn't have enough privileges"
         )
     return current_user
+
+
+def get_current_consultant_user(current_user: CurrentUser) -> User:
+    if current_user.account_type == "client":
+        raise HTTPException(
+            status_code=403, detail="Client portal users cannot access this workspace"
+        )
+    return current_user
+
+
+def get_current_client_user(current_user: CurrentUser) -> User:
+    if current_user.account_type != "client" or not current_user.client_id:
+        raise HTTPException(
+            status_code=403, detail="Client portal access is not available for this user"
+        )
+    return current_user

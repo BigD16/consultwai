@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import ChangePassword from "@/components/UserSettings/ChangePassword"
 import DeleteAccount from "@/components/UserSettings/DeleteAccount"
 import UserInformation from "@/components/UserSettings/UserInformation"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import useAuth from "@/hooks/useAuth"
 
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/_layout/settings")({
   head: () => ({
     meta: [
       {
-        title: "Settings - FastAPI Cloud",
+        title: "Settings - ConsultWAI",
       },
     ],
   }),
@@ -34,28 +35,39 @@ function UserSettings() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">User Settings</h1>
-        <p className="text-muted-foreground">
-          Manage your account settings and preferences
-        </p>
+        <p className="text-xs uppercase tracking-[0.18em] text-primary">Workspace</p>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="text-muted-foreground">Manage your account settings and preferences.</p>
       </div>
 
-      <Tabs defaultValue="my-profile">
-        <TabsList>
+      <Card className="border-border/70 bg-card/90 shadow-sm">
+        <CardHeader>
+          <p className="text-xs uppercase tracking-[0.18em] text-primary">Settings</p>
+          <CardTitle>Account</CardTitle>
+        </CardHeader>
+        <CardContent>
+      <Tabs defaultValue="my-profile" className="grid gap-6">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-2 rounded-xl border border-border/70 bg-background/70 p-2">
           {finalTabs.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
+            <TabsTrigger
+              key={tab.value}
+              value={tab.value}
+              className="rounded-lg data-[state=active]:bg-card data-[state=active]:shadow-none"
+            >
               {tab.title}
             </TabsTrigger>
           ))}
         </TabsList>
         {finalTabs.map((tab) => (
-          <TabsContent key={tab.value} value={tab.value}>
+          <TabsContent key={tab.value} value={tab.value} className="mt-0">
             <tab.component />
           </TabsContent>
         ))}
       </Tabs>
+        </CardContent>
+      </Card>
     </div>
   )
 }

@@ -39,7 +39,6 @@ function ChatWindow() {
       <div className="page-header">
         <div>
           <div className="eyebrow">Live collaboration</div>
-          <h1>Consulting agent chat</h1>
           <p className="muted">
             Ask clarifying questions mid-call or request quick drafts while you keep the
             conversation moving.
@@ -48,9 +47,20 @@ function ChatWindow() {
       </div>
 
       <div className="card chat-card">
+        <div className="chat-card__header">
+          <div>
+            <div className="eyebrow">Conversation</div>
+            <div className="muted">Quick questions and working notes</div>
+          </div>
+        </div>
         <div className="chat-messages">
           {messages.length === 0 && (
-            <div className="muted">No messages yet. Ask something to start.</div>
+            <div className="chat-empty">
+              <div className="step-title">No messages yet</div>
+              <div className="muted">
+                Ask for follow-up questions, architecture options, or a quick summary of what you just heard.
+              </div>
+            </div>
           )}
           {messages.map((msg, i) => (
             <div key={`${msg.sender}-${i}`} className={`chat-message ${msg.sender}`}>
@@ -62,7 +72,7 @@ function ChatWindow() {
 
         <div className="chat-input">
           <input
-            placeholder="Ask the agent for follow-up questions, summaries, or gear lists..."
+            placeholder="Ask for follow-up questions, summaries, or gear lists..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && sendMessage()}

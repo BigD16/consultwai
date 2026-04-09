@@ -4,7 +4,9 @@ node_modules/
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+.DS_Store
 
 # Environment files
 .env
 .env.*
+!.env.example

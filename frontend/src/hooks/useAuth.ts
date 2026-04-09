@@ -1,14 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
 import {
   type Body_login_login_access_token as AccessToken,
-  LoginService,
   type UserPublic,
-  type UserRegister,
   UsersService,
 } from "@/client"
-import { handleError } from "@/utils"
+import { authApi } from "@/features/auth/api"
 import useCustomToast from "./useCustomToast"
 
 const isLoggedIn = () => {
@@ -17,7 +15,6 @@ const isLoggedIn = () => {
 
 const useAuth = () => {
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { showErrorToast } = useCustomToast()
 
   const { data: user } = useQuery<UserPublic | null, Error>({
@@ -26,31 +23,22 @@ const useAuth = () => {
     enabled: isLoggedIn(),
   })
 
-  const signUpMutation = useMutation({
-    mutationFn: (data: UserRegister) =>
-      UsersService.registerUser({ requestBody: data }),
-    onSuccess: () => {
-      navigate({ to: "/login" })
-    },
-    onError: handleError.bind(showErrorToast),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["users"] })
-    },
-  })
-
   const login = async (data: AccessToken) => {
-    const response = await LoginService.loginAccessToken({
-      formData: data,
+    const response = await authApi.login({
+      email: data.username,
+      password: data.password,
     })
     localStorage.setItem("access_token", response.access_token)
+    const currentUser = await UsersService.readUserMe()
+    return currentUser
   }
 
   const loginMutation = useMutation({
     mutationFn: login,
-    onSuccess: () => {
-      navigate({ to: "/" })
+    onSuccess: (currentUser) => {
+      navigate({ to: currentUser.account_type === "client" ? "/portal" : "/dashboard" })
     },
-    onError: handleError.bind(showErrorToast),
+    onError: (error: Error) => showErrorToast(error.message),
   })
 
   const logout = () => {
@@ -59,7 +47,6 @@ const useAuth = () => {
   }
 
   return {
-    signUpMutation,
     loginMutation,
     logout,
     user,

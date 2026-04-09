@@ -1,4 +1,5 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
+import { useEffect } from "react"
 
 import { Footer } from "@/components/Common/Footer"
 import AppSidebar from "@/components/Sidebar/AppSidebar"
@@ -7,7 +8,7 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar"
-import { isLoggedIn } from "@/hooks/useAuth"
+import useAuth, { isLoggedIn } from "@/hooks/useAuth"
 
 export const Route = createFileRoute("/_layout")({
   component: Layout,
@@ -21,6 +22,18 @@ export const Route = createFileRoute("/_layout")({
 })
 
 function Layout() {
+  const { user: currentUser } = useAuth()
+
+  useEffect(() => {
+    if (currentUser?.account_type === "client") {
+      window.location.replace("/portal")
+    }
+  }, [currentUser?.account_type])
+
+  if (currentUser?.account_type === "client") {
+    return null
+  }
+
   return (
     <SidebarProvider>
       <AppSidebar />

@@ -6,6 +6,7 @@ import { Suspense } from "react"
 import { ItemsService } from "@/client"
 import { DataTable } from "@/components/Common/DataTable"
 import AddItem from "@/components/Items/AddItem"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { columns } from "@/components/Items/columns"
 import PendingItems from "@/components/Pending/PendingItems"
 
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/_layout/items")({
   head: () => ({
     meta: [
       {
-        title: "Items - FastAPI Cloud",
+        title: "Items - ConsultWAI",
       },
     ],
   }),
@@ -32,11 +33,11 @@ function ItemsTableContent() {
 
   if (items.data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center text-center py-12">
-        <div className="rounded-full bg-muted p-4 mb-4">
+      <div className="flex flex-col items-center justify-center py-12 text-center">
+        <div className="mb-4 rounded-full border border-border/70 bg-background/80 p-4">
           <Search className="h-8 w-8 text-muted-foreground" />
         </div>
-        <h3 className="text-lg font-semibold">You don't have any items yet</h3>
+        <div className="text-base font-semibold">You don't have any items yet</div>
         <p className="text-muted-foreground">Add a new item to get started</p>
       </div>
     )
@@ -55,15 +56,28 @@ function ItemsTable() {
 
 function Items() {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+    <div className="grid gap-6">
+      <div>
+        <p className="text-xs uppercase tracking-[0.18em] text-primary">Workspace</p>
+        <h1 className="text-2xl font-semibold">Items</h1>
+        <p className="text-muted-foreground">Create and manage your items.</p>
+      </div>
+
+      <Card className="border-border/70 bg-card/90 shadow-sm">
+        <CardHeader className="flex flex-row items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Items</h1>
-          <p className="text-muted-foreground">Create and manage your items</p>
+            <p className="text-xs uppercase tracking-[0.18em] text-primary">Items</p>
+            <CardTitle>Library</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Active records and quick edits in one place.
+            </p>
         </div>
         <AddItem />
-      </div>
-      <ItemsTable />
+        </CardHeader>
+        <CardContent>
+          <ItemsTable />
+        </CardContent>
+      </Card>
     </div>
   )
 }

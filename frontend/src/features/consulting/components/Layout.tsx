@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
-import { FaClipboardList, FaComments, FaFileAlt, FaRocket } from "react-icons/fa"
+import { FaClipboardList, FaComments, FaFileAlt } from "react-icons/fa"
 
-import type { WorkspacePage } from "../ConsultingApp"
+type WorkspacePage = "landing" | "intake" | "proposal" | "chat"
 
 type NavItem = {
   id: WorkspacePage
@@ -45,10 +45,10 @@ function Layout({ page, setPage, goLanding, children }: LayoutProps) {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">CW</div>
+          <div className="brand-mark">C</div>
           <div>
-            <div className="brand-name">ConsultWAI Agent</div>
-            <div className="muted">Medical & security consulting</div>
+            <div className="brand-name">Consulting Workspace</div>
+            <div className="muted">Intake, proposal, and live chat</div>
           </div>
         </div>
 
@@ -70,15 +70,9 @@ function Layout({ page, setPage, goLanding, children }: LayoutProps) {
         </div>
 
         <div className="sidebar-footer">
-          <div className="sidebar-note">
-            <FaRocket />
-            <div>
-              <div className="nav-label">Want a fresh start?</div>
-              <div className="nav-hint">Jump back to the landing page.</div>
-            </div>
-          </div>
+          <div className="sidebar-note">Keep discovery, drafting, and chat in one place.</div>
           <button className="btn ghost full" type="button" onClick={goLanding}>
-            Return to landing
+            Back to overview
           </button>
         </div>
       </aside>
@@ -87,15 +81,17 @@ function Layout({ page, setPage, goLanding, children }: LayoutProps) {
         <div className="top-bar card">
           <div>
             <div className="eyebrow">Workspace · {active?.label ?? "Overview"}</div>
-            <h2>{active?.hint ?? "Stay close to the client conversation."}</h2>
+            <p className="muted">
+              {active?.hint ?? "Stay close to the client conversation."}
+            </p>
           </div>
           <div className="top-actions">
-            <div className="status-dot online">Agent live</div>
+            <div className="status-dot online">Agent ready</div>
             <button className="btn secondary" type="button" onClick={() => setPage("chat")}>
-              Open chat
+              Chat
             </button>
             <button className="btn ghost" type="button" onClick={goLanding}>
-              Landing
+              Overview
             </button>
           </div>
         </div>

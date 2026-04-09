@@ -94,9 +94,10 @@ ${form.extraNotes}
 Using this information, please:
 1. Summarize the client's needs in your own words.
 2. Propose a high-level IT architecture for this practice (network, workstations, servers/cloud, Wi-Fi, backup, security).
-3. Call out HIPAA-related considerations that I should explicitly discuss with them.
-4. Provide a rough hardware/software list (not exact SKUs yet, just classes and examples).
-5. Suggest 5-10 follow-up questions I should ask the client to refine the design further.
+3. Provide an in-depth infrastructure breakdown covering routers, switches, VoIP phones, mice, laptops, accountant and management workstations, patient room workstations, high-resolution computers, printer/scanner units, tablets, security cameras, microphones, network attached storage, next-generation firewalls, keyboards, countertop terminals, ID makers, electronic signature pads, and standalone security pods wherever relevant.
+4. Provide a budgetary price breakdown with estimated quantity, unit cost, and extended cost using realistic market pricing, and clearly note assumptions if exact counts are still unknown.
+5. Call out HIPAA-related considerations that I should explicitly discuss with them.
+6. Suggest 5-10 follow-up questions I should ask the client to refine the design further.
 
 Write this as if you are preparing an internal planning note for me (the IT consultant), not for the client directly.
 `
@@ -117,7 +118,6 @@ Write this as if you are preparing an internal planning note for me (the IT cons
       <div className="page-header">
         <div>
           <div className="eyebrow">Client discovery</div>
-          <h1>Medical practice intake</h1>
           <p className="muted">
             Guide the call, keep the story organized, and let the agent turn it into an
             architecture draft with follow-up prompts.
@@ -134,13 +134,12 @@ Write this as if you are preparing an internal planning note for me (the IT cons
       <div className="two-column">
         <form className="card form-card" onSubmit={handleSubmit}>
           <div className="section">
-            <div className="section-heading">
-              <div>
-                <div className="eyebrow">Practice basics</div>
-                <h3>Who are we helping?</h3>
-              </div>
-              <span className="muted">Lead-in questions for the opening minutes.</span>
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">Practice basics</div>
             </div>
+            <span className="muted">Lead-in questions for the opening minutes.</span>
+          </div>
             <div className="grid two-col">
               <div className="field">
                 <label>Practice name</label>
@@ -191,13 +190,12 @@ Write this as if you are preparing an internal planning note for me (the IT cons
           </div>
 
           <div className="section">
-            <div className="section-heading">
-              <div>
-                <div className="eyebrow">Scale of the footprint</div>
-                <h3>Headcount, rooms, and clinical flow</h3>
-              </div>
-              <span className="muted">Helps size network, endpoints, and licensing.</span>
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">Scale of the footprint</div>
             </div>
+            <span className="muted">Helps size network, endpoints, and licensing.</span>
+          </div>
             <div className="grid three-col">
               <div className="field">
                 <label>Providers</label>
@@ -230,13 +228,12 @@ Write this as if you are preparing an internal planning note for me (the IT cons
           </div>
 
           <div className="section">
-            <div className="section-heading">
-              <div>
-                <div className="eyebrow">Systems + story</div>
-                <h3>What is in place today?</h3>
-              </div>
-              <span className="muted">Keep it conversational, not a checklist.</span>
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">Systems + story</div>
             </div>
+            <span className="muted">Keep it conversational, not a checklist.</span>
+          </div>
             <div className="field">
               <label>Current EHR / EMR</label>
               <input
@@ -258,13 +255,12 @@ Write this as if you are preparing an internal planning note for me (the IT cons
           </div>
 
           <div className="section">
-            <div className="section-heading">
-              <div>
-                <div className="eyebrow">Pain + compliance</div>
-                <h3>Where are the risks and friction?</h3>
-              </div>
-              <span className="muted">Note what worries them most.</span>
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">Pain + compliance</div>
             </div>
+            <span className="muted">Note what worries them most.</span>
+          </div>
             <div className="grid two-col">
               <div className="field">
                 <label>Pain points</label>
@@ -288,13 +284,12 @@ Write this as if you are preparing an internal planning note for me (the IT cons
           </div>
 
           <div className="section">
-            <div className="section-heading">
-              <div>
-                <div className="eyebrow">Budget + timing</div>
-                <h3>Expectations</h3>
-              </div>
-              <span className="muted">Anchors proposal scope and phasing.</span>
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">Budget + timing</div>
             </div>
+            <span className="muted">Anchors proposal scope and phasing.</span>
+          </div>
             <div className="grid three-col">
               <div className="field">
                 <label>Budget</label>
@@ -327,13 +322,12 @@ Write this as if you are preparing an internal planning note for me (the IT cons
           </div>
 
           <div className="section">
-            <div className="section-heading">
-              <div>
-                <div className="eyebrow">Extras</div>
-                <h3>Any other notes?</h3>
-              </div>
-              <span className="muted">Parking lot items, politics, or context.</span>
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">Extras</div>
             </div>
+            <span className="muted">Parking lot items, politics, or context.</span>
+          </div>
             <textarea
               name="extraNotes"
               className="input-area"
@@ -363,7 +357,6 @@ Write this as if you are preparing an internal planning note for me (the IT cons
           <div className="section-heading">
             <div>
               <div className="eyebrow">Internal output</div>
-              <h3>Planning draft from the agent</h3>
             </div>
             <span className="muted">Review before client-facing use.</span>
           </div>

@@ -100,6 +100,29 @@ def generate_new_account_email(
     return EmailData(html_content=html_content, subject=subject)
 
 
+def generate_client_invite_email(
+    *,
+    email_to: str,
+    invite_link: str,
+    invited_by_email: str,
+    valid_hours: int,
+) -> EmailData:
+    project_name = settings.PROJECT_NAME
+    subject = f"{project_name} - Your client invitation"
+    html_content = f"""
+    <html>
+      <body style="font-family: Arial, sans-serif; color: #111827;">
+        <h2>{project_name}</h2>
+        <p>You have been invited to access your client workspace.</p>
+        <p>This invite was sent by {invited_by_email} and expires in {valid_hours} hours.</p>
+        <p><a href="{invite_link}">Activate your account</a></p>
+        <p>If you did not expect this invite, you can ignore this email.</p>
+      </body>
+    </html>
+    """
+    return EmailData(html_content=html_content, subject=subject)
+
+
 def generate_password_reset_token(email: str) -> str:
     delta = timedelta(hours=settings.EMAIL_RESET_TOKEN_EXPIRE_HOURS)
     now = datetime.now(timezone.utc)

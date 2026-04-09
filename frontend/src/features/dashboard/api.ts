@@ -15,6 +15,11 @@ export type MeetingPayload = {
   location?: string
   start_datetime: string
   end_datetime: string
+  client_id?: string | null
+  transcript?: string
+  ai_summary?: string | null
+  decision_log?: string | null
+  next_steps?: string | null
 }
 
 export type Meeting = MeetingPayload & {
@@ -22,6 +27,11 @@ export type Meeting = MeetingPayload & {
   owner_id: string
   created_at: string
   updated_at: string
+}
+
+export type MeetingAnalysisResponse = {
+  meeting: Meeting
+  created_todo_ids: string[]
 }
 
 export type TodoPayload = {
@@ -67,6 +77,18 @@ export async function updateMeeting(
 
 export async function deleteMeeting(id: string): Promise<void> {
   await axios.delete(`${apiRoot}/meetings/${id}`, { headers: authHeaders() })
+}
+
+export async function analyzeMeeting(
+  id: string,
+  payload?: { sync_to_client_file?: boolean; create_todos?: boolean },
+): Promise<MeetingAnalysisResponse> {
+  const response = await axios.post<MeetingAnalysisResponse>(
+    `${apiRoot}/meetings/${id}/analyze`,
+    payload ?? {},
+    { headers: authHeaders() },
+  )
+  return response.data
 }
 
 export async function fetchTodos(completed?: boolean): Promise<Todo[]> {

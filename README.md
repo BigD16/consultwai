@@ -1,233 +1,345 @@
-# Full Stack FastAPI Template
+# ConsultWAi
 
-<a href="https://github.com/fastapi/full-stack-fastapi-template/actions?query=workflow%3A%22Test+Docker+Compose%22" target="_blank"><img src="https://github.com/fastapi/full-stack-fastapi-template/workflows/Test%20Docker%20Compose/badge.svg" alt="Test Docker Compose"></a>
-<a href="https://github.com/fastapi/full-stack-fastapi-template/actions?query=workflow%3A%22Test+Backend%22" target="_blank"><img src="https://github.com/fastapi/full-stack-fastapi-template/workflows/Test%20Backend/badge.svg" alt="Test Backend"></a>
-<a href="https://coverage-badge.samuelcolvin.workers.dev/redirect/fastapi/full-stack-fastapi-template" target="_blank"><img src="https://coverage-badge.samuelcolvin.workers.dev/fastapi/full-stack-fastapi-template.svg" alt="Coverage"></a>
+ConsultWAi is a full-stack AI consulting platform designed to streamline the lifecycle of a client engagement from intake to proposal, approval, and ongoing client communication.
 
-## Technology Stack and Features
+This repository started from the open source [FastAPI Full Stack Template](https://github.com/fastapi/full-stack-fastapi-template), then evolved into a product-specific platform with a redesigned frontend, new backend domains, invite-only auth, proposal workflow, client portal, meeting intelligence, and AI-assisted consulting workflows.
 
-- ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
-  - 🧰 [SQLModel](https://sqlmodel.tiangolo.com) for the Python SQL database interactions (ORM).
-  - 🔍 [Pydantic](https://docs.pydantic.dev), used by FastAPI, for the data validation and settings management.
-  - 💾 [PostgreSQL](https://www.postgresql.org) as the SQL database.
-- 🚀 [React](https://react.dev) for the frontend.
-  - 💃 Using TypeScript, hooks, [Vite](https://vitejs.dev), and other parts of a modern frontend stack.
-  - 🎨 [Tailwind CSS](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) for the frontend components.
-  - 🤖 An automatically generated frontend client.
-  - 🧪 [Playwright](https://playwright.dev) for End-to-End testing.
-  - 🦇 Dark mode support.
-- 🐋 [Docker Compose](https://www.docker.com) for development and production.
-- 🔒 Secure password hashing by default.
-- 🔑 JWT (JSON Web Token) authentication.
-- 📫 Email based password recovery.
-- 📬 [Mailcatcher](https://mailcatcher.me) for local email testing during development.
-- ✅ Tests with [Pytest](https://pytest.org).
-- 📞 [Traefik](https://traefik.io) as a reverse proxy / load balancer.
-- 🚢 Deployment instructions using Docker Compose, including how to set up a frontend Traefik proxy to handle automatic HTTPS certificates.
-- 🏭 CI (continuous integration) and CD (continuous deployment) based on GitHub Actions.
+## What This Project Demonstrates
 
-### Dashboard Login
+For recruiters and engineering teams, this project is intended to show end-to-end ownership across product, application architecture, infrastructure, and security:
 
-[![API docs](img/login.png)](https://github.com/fastapi/full-stack-fastapi-template)
+- full-stack product development across React, FastAPI, and PostgreSQL
+- adapting an open source foundation into a product-specific platform
+- secure auth design with invite-only account activation and role separation
+- AI workflow integration with guardrails and per-client token policy enforcement
+- external client-facing surfaces with scoped access controls
+- Docker-based local development with a path toward more robust multi-host deployment
+- product-minded UI work across marketing, auth, internal tools, and external portal experiences
 
-### Dashboard - Admin
+## Product Overview
 
-[![API docs](img/dashboard.png)](https://github.com/fastapi/full-stack-fastapi-template)
+ConsultWAi is built around a simple idea: consultants lose too much time to admin work, fragmented notes, scattered project context, and repetitive proposal writing.
 
-### Dashboard - Items
+The platform is designed to reduce that friction by keeping the core consulting workflow inside one system:
 
-[![API docs](img/dashboard-items.png)](https://github.com/fastapi/full-stack-fastapi-template)
+- capture client discovery information
+- organize planning and open work
+- generate structured consulting output
+- draft and share proposals
+- collect approvals and feedback
+- give clients a secure external portal
 
-### Dashboard - Dark Mode
+## Core Capabilities
 
-[![API docs](img/dashboard-dark.png)](https://github.com/fastapi/full-stack-fastapi-template)
+### Internal Consultant Workspace
 
-### Interactive API Documentation
+- premium landing page and login experience
+- internal dashboard and consultant workspace
+- calendar and scheduling
+- task and to-do management
+- project planning surfaces
+- proposal builder workflow
 
-[![API docs](img/docs.png)](https://github.com/fastapi/full-stack-fastapi-template)
+### AI-Assisted Consulting Workflow
 
-## How To Use It
+- structured intake form for discovery
+- staged workflow from intake to internal plan to proposal
+- AI-assisted planning and proposal generation
+- guardrails for consulting-oriented output
+- per-client token controls and usage tracking
 
-You can **just fork or clone** this repository and use it as is.
+### Proposal Pipeline
 
-✨ It just works. ✨
+- save and manage proposal drafts
+- version proposals over time
+- generate secure external share links
+- collect approval or change-request feedback
+- link proposals to client records
+- carry approved proposals into downstream engagement context
 
-### How to Use a Private Repository
+### Meeting Intelligence
 
-If you want to have a private repository, GitHub won't allow you to simply fork it as it doesn't allow changing the visibility of forks.
+- create meetings and link them to clients
+- store transcript or notes
+- generate summaries, decisions, and next steps
+- sync meeting intelligence into the client workspace
 
-But you can do the following:
+### Invite-Only Authentication
 
-- Create a new GitHub repo, for example `my-full-stack`.
-- Clone this repository manually, set the name with the name of the project you want to use, for example `my-full-stack`:
+- public self-signup disabled
+- client accounts created through admin-issued invites
+- secure random invite tokens
+- hashed token storage
+- invite expiration and one-time use enforcement
+- password setup after invite validation
+- rate limiting on auth endpoints
+
+### Client Portal
+
+The client portal is a separate external-facing workspace, not a copy of the internal consultant dashboard.
+
+Current portal sections:
+
+- proposals
+- approvals
+- files
+- project updates
+- open items
+- messages
+
+Client users are restricted to their own linked client account and blocked from internal consultant APIs.
+
+### Consultant Identity and Trust Layer
+
+- editable consultant profile
+- profile photo
+- full name, company, nickname, email, phone
+- consultant identity card shown on external proposal approval pages
+
+## Architecture
+
+### Backend
+
+- [FastAPI](https://fastapi.tiangolo.com/)
+- SQLModel / Pydantic-based models and validation
+- PostgreSQL
+- JWT authentication
+- Alembic migrations
+
+### Frontend
+
+- [React](https://react.dev/)
+- [Vite](https://vitejs.dev/)
+- TypeScript
+- TanStack Router
+- TanStack Query
+- Tailwind / shadcn-style component patterns from the template ecosystem
+
+### Runtime
+
+- Docker Compose
+- containerized frontend
+- containerized backend
+- containerized PostgreSQL for local development
+
+## Built On Top Of The FastAPI Full Stack Template
+
+This project is not presented as a greenfield-from-scratch framework. It is deliberately built on top of the FastAPI Full Stack Template and uses that open source foundation as the starting point.
+
+That template provided the initial:
+
+- API structure
+- frontend shell
+- auth scaffolding
+- Docker workflow
+- deployment conventions
+- testing and CI baseline
+
+From there, the codebase was extended into a product-specific application with:
+
+- consulting-specific backend routes
+- proposal and client data models
+- meeting intelligence
+- invite-only access flow
+- external client portal
+- profile personalization
+- updated UX across the landing page, login flow, dashboard, and portal surfaces
+
+That kind of extension work is intentional and reflects real-world product engineering: taking a strong open source base and shaping it into a differentiated system.
+
+## Security and Access Model
+
+Security is a core part of the application design.
+
+### Auth
+
+- JWT-based auth for active users
+- invite-only client activation flow
+- rate limiting on login, invite validation, and password setup
+- secure password hashing
+
+### Invite Security
+
+- raw invite tokens are generated securely
+- only token hashes are stored
+- invite tokens expire
+- invite tokens are one-time use
+
+### Role Separation
+
+The app distinguishes between:
+
+- internal consultant users
+- external client portal users
+
+Portal users can access the portal but are blocked from consultant workspace APIs.
+
+### Data Scoping
+
+Client-facing data is scoped by linked client/account so one client cannot access another client's:
+
+- proposals
+- files
+- updates
+- open items
+- messages
+
+## AI Integration
+
+ConsultWAi includes AI-assisted workflow support, but the goal is not raw prompt output. The goal is structured consulting operations.
+
+The current implementation includes:
+
+- intake-to-plan workflow support
+- proposal generation support
+- prompt guardrails
+- client-level token allowances
+- token usage tracking
+
+This is intended to show practical AI integration inside a product workflow rather than a standalone chat demo.
+
+## Local Development
+
+This branch is set up to run entirely on one machine, including a MacBook.
+
+### Services
+
+- `db`
+- `prestart`
+- `backend`
+- `frontend`
+
+### Fresh Start
 
 ```bash
-git clone git@github.com:fastapi/full-stack-fastapi-template.git my-full-stack
+./scripts/reset-local-stack.sh
+./scripts/setup-local-env.sh
+./scripts/start-local-stack.sh
 ```
 
-- Enter into the new directory:
+### Restart After Changes
 
 ```bash
-cd my-full-stack
+./scripts/restart-local-stack.sh
 ```
 
-- Set the new origin to your new repository, copy it from the GitHub interface, for example:
+To rebuild just one service:
 
 ```bash
-git remote set-url origin git@github.com:octocat/my-full-stack.git
+./scripts/restart-local-stack.sh frontend
+./scripts/restart-local-stack.sh backend
 ```
 
-- Add this repo as another "remote" to allow you to get updates later:
+### Default Local URLs
 
-```bash
-git remote add upstream git@github.com:fastapi/full-stack-fastapi-template.git
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:8000`
+- Health check: `http://localhost:8000/api/v1/utils/health-check/`
+
+More local detail is in [LOCAL_SETUP.md](./LOCAL_SETUP.md).
+
+## Environment Configuration
+
+Real secrets belong in `.env`, which is intentionally not tracked.
+
+Use [.env.example](./.env.example) as the public template.
+
+Important runtime variables include:
+
+- `APP_SECRET_KEY`
+- `DATABASE_HOST`
+- `DATABASE_PORT`
+- `DATABASE_NAME`
+- `DATABASE_USER`
+- `DATABASE_PASSWORD`
+- `INITIAL_ADMIN_EMAIL`
+- `INITIAL_ADMIN_PASSWORD`
+- `CONSULTING_LLM_API_KEY`
+- `CONSULTING_LLM_MODEL`
+- `CONSULTING_LLM_ENDPOINT`
+- `FRONTEND_ORIGIN`
+- `VITE_API_URL`
+
+For public publishing hygiene, see [PUBLIC_REPO_CHECKLIST.md](./PUBLIC_REPO_CHECKLIST.md).
+
+## Infrastructure Direction
+
+### Current branch
+
+This version is optimized for a single-machine Docker workflow so the full system can be developed and run locally without the old multi-VM setup.
+
+### Intended more robust deployment model
+
+The longer-term architecture is still compatible with a more separated deployment model, such as:
+
+1. `Database VM`
+   - PostgreSQL
+   - backups
+   - restricted network access
+
+2. `Application VM`
+   - FastAPI backend
+   - frontend
+   - reverse proxy / TLS termination
+
+3. `AI / model-serving VM`
+   - local model runtime or AI-adjacent worker infrastructure
+   - optional if using hosted LLM APIs
+
+This separation improves robustness through:
+
+- fault isolation
+- easier resource tuning by workload
+- stronger database isolation
+- cleaner scaling boundaries
+- more production-friendly operational separation
+
+In other words, the current MacBook-friendly version is for convenience and iteration speed, not because the product depends on a single-host design.
+
+## Project Structure
+
+```text
+backend/   FastAPI application, API routes, models, migrations, services
+frontend/  React/Vite application, routes, features, UI
+scripts/   local setup, restart, build, deploy, and test helpers
 ```
 
-- Push the code to your new repository:
+Important implementation areas:
 
-```bash
-git push -u origin master
-```
+- `backend/app/api/routes/consulting.py`
+- `backend/app/api/routes/auth.py`
+- `backend/app/api/routes/portal.py`
+- `backend/app/api/routes/agenda.py`
+- `backend/app/models.py`
+- `frontend/src/features/consulting/`
+- `frontend/src/features/dashboard/`
+- `frontend/src/routes/portal.tsx`
+- `frontend/src/routes/proposal.$token.tsx`
 
-### Update From the Original Template
+## Why This Repo Is Useful As A Portfolio Project
 
-After cloning the repository, and after doing changes, you might want to get the latest changes from this original template.
+This repository combines several engineering dimensions that are often split across different projects:
 
-- Make sure you added the original repository as a remote, you can check it with:
+- product UI and brand execution
+- internal productivity tooling
+- external client-facing application design
+- backend API architecture
+- relational data modeling
+- auth and authorization
+- AI integration with practical constraints
+- Dockerized local/devops workflow
+- deployment-oriented thinking beyond localhost
 
-```bash
-git remote -v
+It is meant to represent applied software engineering, not just a collection of isolated coding exercises.
 
-origin    git@github.com:octocat/my-full-stack.git (fetch)
-origin    git@github.com:octocat/my-full-stack.git (push)
-upstream    git@github.com:fastapi/full-stack-fastapi-template.git (fetch)
-upstream    git@github.com:fastapi/full-stack-fastapi-template.git (push)
-```
+## Additional Docs
 
-- Pull the latest changes without merging:
-
-```bash
-git pull --no-commit upstream master
-```
-
-This will download the latest changes from this template without committing them, that way you can check everything is right before committing.
-
-- If there are conflicts, solve them in your editor.
-
-- Once you are done, commit the changes:
-
-```bash
-git merge --continue
-```
-
-### Configure
-
-You can then update configs in the `.env` files to customize your configurations.
-
-Before deploying it, make sure you change at least the values for:
-
-- `SECRET_KEY`
-- `FIRST_SUPERUSER_PASSWORD`
-- `POSTGRES_PASSWORD`
-
-You can (and should) pass these as environment variables from secrets.
-
-Read the [deployment.md](./deployment.md) docs for more details.
-
-### Generate Secret Keys
-
-Some environment variables in the `.env` file have a default value of `changethis`.
-
-You have to change them with a secret key, to generate secret keys you can run the following command:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-Copy the content and use that as password / secret key. And run that again to generate another secure key.
-
-## How To Use It - Alternative With Copier
-
-This repository also supports generating a new project using [Copier](https://copier.readthedocs.io).
-
-It will copy all the files, ask you configuration questions, and update the `.env` files with your answers.
-
-### Install Copier
-
-You can install Copier with:
-
-```bash
-pip install copier
-```
-
-Or better, if you have [`pipx`](https://pipx.pypa.io/), you can run it with:
-
-```bash
-pipx install copier
-```
-
-**Note**: If you have `pipx`, installing copier is optional, you could run it directly.
-
-### Generate a Project With Copier
-
-Decide a name for your new project's directory, you will use it below. For example, `my-awesome-project`.
-
-Go to the directory that will be the parent of your project, and run the command with your project's name:
-
-```bash
-copier copy https://github.com/fastapi/full-stack-fastapi-template my-awesome-project --trust
-```
-
-If you have `pipx` and you didn't install `copier`, you can run it directly:
-
-```bash
-pipx run copier copy https://github.com/fastapi/full-stack-fastapi-template my-awesome-project --trust
-```
-
-**Note** the `--trust` option is necessary to be able to execute a [post-creation script](https://github.com/fastapi/full-stack-fastapi-template/blob/master/.copier/update_dotenv.py) that updates your `.env` files.
-
-### Input Variables
-
-Copier will ask you for some data, you might want to have at hand before generating the project.
-
-But don't worry, you can just update any of that in the `.env` files afterwards.
-
-The input variables, with their default values (some auto generated) are:
-
-- `project_name`: (default: `"FastAPI Project"`) The name of the project, shown to API users (in .env).
-- `stack_name`: (default: `"fastapi-project"`) The name of the stack used for Docker Compose labels and project name (no spaces, no periods) (in .env).
-- `secret_key`: (default: `"changethis"`) The secret key for the project, used for security, stored in .env, you can generate one with the method above.
-- `first_superuser`: (default: `"admin@example.com"`) The email of the first superuser (in .env).
-- `first_superuser_password`: (default: `"changethis"`) The password of the first superuser (in .env).
-- `smtp_host`: (default: "") The SMTP server host to send emails, you can set it later in .env.
-- `smtp_user`: (default: "") The SMTP server user to send emails, you can set it later in .env.
-- `smtp_password`: (default: "") The SMTP server password to send emails, you can set it later in .env.
-- `emails_from_email`: (default: `"info@example.com"`) The email account to send emails from, you can set it later in .env.
-- `postgres_password`: (default: `"changethis"`) The password for the PostgreSQL database, stored in .env, you can generate one with the method above.
-- `sentry_dsn`: (default: "") The DSN for Sentry, if you are using it, you can set it later in .env.
-
-## Backend Development
-
-Backend docs: [backend/README.md](./backend/README.md).
-
-## Frontend Development
-
-Frontend docs: [frontend/README.md](./frontend/README.md).
-
-## Deployment
-
-Deployment docs: [deployment.md](./deployment.md).
-
-## Development
-
-General development docs: [development.md](./development.md).
-
-This includes using Docker Compose, custom local domains, `.env` configurations, etc.
-
-## Release Notes
-
-Check the file [release-notes.md](./release-notes.md).
+- [LOCAL_SETUP.md](./LOCAL_SETUP.md)
+- [deployment.md](./deployment.md)
+- [development.md](./development.md)
+- [backend/README.md](./backend/README.md)
+- [frontend/README.md](./frontend/README.md)
 
 ## License
 
-The Full Stack FastAPI Template is licensed under the terms of the MIT license.
+The original FastAPI Full Stack Template is MIT licensed. Review the existing license and attribution requirements in this repository before public distribution.
