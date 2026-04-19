@@ -79,6 +79,18 @@ class Settings(BaseSettings):
             "CONSULTING_LLM_TIMEOUT_SECONDS", "LLM_TIMEOUT_SECONDS"
         ),
     )
+    TRANSCRIPTION_ENDPOINT: HttpUrl = Field(
+        default="https://api.openai.com/v1/audio/transcriptions",
+        validation_alias=AliasChoices(
+            "CONSULTING_TRANSCRIPTION_ENDPOINT", "TRANSCRIPTION_ENDPOINT"
+        ),
+    )
+    TRANSCRIPTION_MODEL: str = Field(
+        default="gpt-4o-mini-transcribe",
+        validation_alias=AliasChoices(
+            "CONSULTING_TRANSCRIPTION_MODEL", "TRANSCRIPTION_MODEL"
+        ),
+    )
     CONSULTING_DEFAULT_MONTHLY_TOKEN_LIMIT: int = Field(
         default=120000,
         validation_alias=AliasChoices(

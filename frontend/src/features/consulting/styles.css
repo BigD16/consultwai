@@ -117,6 +117,7 @@
 }
 
 .consulting-app .nav .icon,
+.consulting-app .capture-mode-tab .icon,
 .consulting-app .simple-feature__icon {
   width: 34px;
   height: 34px;
@@ -250,6 +251,152 @@
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.consulting-app .capture-mode-bar,
+.consulting-app .voice-panel,
+.consulting-app .transcript-panel,
+.consulting-app .insights-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.consulting-app .capture-mode-bar__header,
+.consulting-app .voice-panel__header {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.consulting-app .capture-mode-tabs {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.consulting-app .capture-mode-tab {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel-alt) 88%, #ffffff 12%);
+  color: var(--text);
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.18s ease, background 0.2s ease;
+}
+
+.consulting-app .capture-mode-tab.active {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border) 78%);
+}
+
+.consulting-app .capture-mode-tab:hover {
+  transform: translateY(-1px);
+}
+
+.consulting-app .voice-panel__progress {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  border-radius: 999px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.consulting-app .voice-controls,
+.consulting-app .voice-autofill-list,
+.consulting-app .chip-cloud {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.consulting-app .btn.is-recording {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.consulting-app .voice-meta-grid,
+.consulting-app .insights-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.consulting-app .insights-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.consulting-app .card-shell {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--panel-alt) 90%, #ffffff 10%);
+  display: grid;
+  gap: 10px;
+}
+
+.consulting-app .voice-transcript {
+  white-space: pre-wrap;
+  color: var(--text);
+  min-height: 84px;
+}
+
+.consulting-app .signal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 7px 11px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border) 78%);
+  background: var(--accent-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.consulting-app .signal-chip--muted {
+  background: color-mix(in srgb, var(--panel-alt) 88%, #ffffff 12%);
+  border-color: var(--border);
+}
+
+.consulting-app .field-label {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.consulting-app .field-label--interactive {
+  cursor: pointer;
+}
+
+.consulting-app .field-label--interactive:hover {
+  color: var(--accent);
+}
+
+.consulting-app .transcript-upload {
+  position: relative;
+  overflow: hidden;
+}
+
+.consulting-app .transcript-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.consulting-app .transcript-area {
+  min-height: 220px;
 }
 
 .consulting-app .page-header {
@@ -596,6 +743,10 @@
     position: static;
     width: 100%;
   }
+
+  .consulting-app .insights-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 860px) {
@@ -606,6 +757,11 @@
   .consulting-app .workflow-panels,
   .consulting-app .landing-grid,
   .consulting-app .landing-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .consulting-app .capture-mode-tabs,
+  .consulting-app .voice-meta-grid {
     grid-template-columns: 1fr;
   }
 }

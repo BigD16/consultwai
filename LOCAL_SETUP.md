@@ -71,8 +71,20 @@ Set these in `.env` for the consulting features:
 - `CONSULTING_LLM_API_KEY`
 - `CONSULTING_LLM_MODEL`
 - `CONSULTING_LLM_ENDPOINT`
+- `CONSULTING_TRANSCRIPTION_ENDPOINT`
+- `CONSULTING_TRANSCRIPTION_MODEL`
 
 The default endpoint is OpenAI-compatible and does not assume a local model server.
+
+## Voice Intake And Transcript Import
+
+The consulting workspace supports:
+
+- step-by-step voice capture for the intake questionnaire
+- transcript import for discovery calls or Zoom exports
+- shared structured extraction into the same intake object
+
+Voice capture uses the browser microphone plus the configured transcription/model endpoints. Transcript import accepts pasted or uploaded meeting text and maps it into the same intake schema before planning/proposal generation.
 
 ## Consultant Profile
 

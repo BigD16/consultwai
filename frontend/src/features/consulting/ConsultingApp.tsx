@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react"
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { motion, useReducedMotion } from "framer-motion"
 import {
@@ -6,26 +6,56 @@ import {
   FaComments,
   FaFileAlt,
   FaLightbulb,
+  FaMicrophone,
+  FaRegCircle,
+  FaUpload,
+  FaWaveSquare,
 } from "react-icons/fa"
 
 import {
+  captureVoiceAnswer,
   type ClientTokenPolicy,
   fetchClients,
   fetchClientTokenPolicy,
   generateWorkflowPlan,
   generateWorkflowProposal,
+  importTranscriptToIntake,
   saveProposalDraft,
   sendWorkflowChat,
   type ConsultingPlanResponse,
   type IntakeAnswers,
+  type TranscriptImportResponse,
+  type VoiceCaptureResponse,
 } from "./api"
 import "./styles.css"
 
 type WorkspaceStage = "discovery" | "plan" | "proposal"
+type CaptureMode = "voice" | "transcript" | "manual"
 
 type AssistantMessage = {
   role: "user" | "assistant"
   text: string
+}
+
+type IntakeSignal = {
+  confidence: number
+  status: string
+  sourceExcerpt: string | null
+}
+
+type IntakeInsight = {
+  transcriptSummary?: string
+  missingFields: string[]
+  assumptions: string[]
+  nextStep: string
+}
+
+type IntakeFieldConfig = {
+  key: keyof IntakeAnswers
+  label: string
+  prompt: string
+  group: string
+  multiline?: boolean
 }
 
 const emptyForm: IntakeAnswers = {
@@ -57,9 +87,125 @@ const stages: Array<{
   { id: "proposal", label: "Proposal", icon: <FaFileAlt /> },
 ]
 
+const captureModes: Array<{ id: CaptureMode; label: string; icon: ReactNode }> = [
+  { id: "voice", label: "Voice intake", icon: <FaMicrophone /> },
+  { id: "transcript", label: "Transcript import", icon: <FaUpload /> },
+  { id: "manual", label: "Manual review", icon: <FaClipboardList /> },
+]
+
+const intakeFields: IntakeFieldConfig[] = [
+  {
+    key: "practiceName",
+    label: "Practice name",
+    prompt: "What is the practice name?",
+    group: "Practice basics",
+  },
+  {
+    key: "contactName",
+    label: "Primary contact",
+    prompt: "Who is the main contact for this engagement?",
+    group: "Practice basics",
+  },
+  {
+    key: "specialty",
+    label: "Specialty",
+    prompt: "What type of practice is this?",
+    group: "Practice basics",
+  },
+  {
+    key: "location",
+    label: "Location",
+    prompt: "Where is the practice based?",
+    group: "Practice basics",
+  },
+  {
+    key: "numLocations",
+    label: "Locations",
+    prompt: "How many locations are in scope?",
+    group: "Practice basics",
+  },
+  {
+    key: "numProviders",
+    label: "Providers",
+    prompt: "How many doctors, nurse practitioners, or PAs are in scope?",
+    group: "Scale",
+  },
+  {
+    key: "numStaff",
+    label: "Staff",
+    prompt: "How many total staff members are in scope?",
+    group: "Scale",
+  },
+  {
+    key: "numExamRooms",
+    label: "Exam rooms",
+    prompt: "How many exam rooms or patient rooms are in scope?",
+    group: "Scale",
+  },
+  {
+    key: "currentEHR",
+    label: "Current EHR / EMR",
+    prompt: "What EHR or EMR system do they use today?",
+    group: "Systems",
+  },
+  {
+    key: "currentITSummary",
+    label: "Current IT environment",
+    prompt: "Describe the current IT environment.",
+    group: "Systems",
+    multiline: true,
+  },
+  {
+    key: "painPoints",
+    label: "Pain points",
+    prompt: "What are the main pain points or problems?",
+    group: "Pain points",
+    multiline: true,
+  },
+  {
+    key: "complianceConcerns",
+    label: "Compliance concerns",
+    prompt: "What compliance or security concerns matter here?",
+    group: "Pain points",
+    multiline: true,
+  },
+  {
+    key: "budget",
+    label: "Budget",
+    prompt: "What budget has the client given or implied?",
+    group: "Commercials",
+  },
+  {
+    key: "timeline",
+    label: "Timeline",
+    prompt: "What timeline or deadline is driving the engagement?",
+    group: "Commercials",
+  },
+  {
+    key: "hostingPreference",
+    label: "Hosting preference",
+    prompt: "Do they want on-prem, cloud, or hybrid?",
+    group: "Commercials",
+  },
+  {
+    key: "extraNotes",
+    label: "Additional notes",
+    prompt: "Capture anything else that matters for the engagement.",
+    group: "Commercials",
+    multiline: true,
+  },
+]
+
+const groupedFields = intakeFields.reduce<Record<string, IntakeFieldConfig[]>>((acc, field) => {
+  acc[field.group] = acc[field.group] || []
+  acc[field.group].push(field)
+  return acc
+}, {})
+
 function ConsultingApp() {
   const reduceMotion = useReducedMotion()
   const [stage, setStage] = useState<WorkspaceStage>("discovery")
+  const [captureMode, setCaptureMode] = useState<CaptureMode>("voice")
   const [selectedClientId, setSelectedClientId] = useState("")
   const [intakeForm, setIntakeForm] = useState<IntakeAnswers>(emptyForm)
   const [planData, setPlanData] = useState<ConsultingPlanResponse | null>(null)
@@ -71,6 +217,21 @@ function ConsultingApp() {
   const [assistantInput, setAssistantInput] = useState("")
   const [assistantMessages, setAssistantMessages] = useState<AssistantMessage[]>([])
   const [activePolicy, setActivePolicy] = useState<ClientTokenPolicy | null>(null)
+  const [fieldSignals, setFieldSignals] = useState<Partial<Record<keyof IntakeAnswers, IntakeSignal>>>({})
+  const [insight, setInsight] = useState<IntakeInsight>({
+    missingFields: [],
+    assumptions: [],
+    nextStep: "Capture enough discovery detail to build the internal plan.",
+  })
+  const [activeVoiceField, setActiveVoiceField] = useState<keyof IntakeAnswers>("practiceName")
+  const [lastTranscript, setLastTranscript] = useState("")
+  const [transcriptInput, setTranscriptInput] = useState("")
+  const [recordingError, setRecordingError] = useState("")
+  const [isRecording, setIsRecording] = useState(false)
+
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const chunksRef = useRef<Blob[]>([])
 
   const { data: clients = [] } = useQuery({
     queryKey: ["consulting-clients"],
@@ -104,13 +265,32 @@ function ConsultingApp() {
     setProposalTitle("")
     setSaveMessage("")
     setAssistantMessages([])
+    setFieldSignals({})
+    setInsight({
+      missingFields: [],
+      assumptions: [],
+      nextStep: "Capture enough discovery detail to build the internal plan.",
+    })
+    setLastTranscript("")
+    setTranscriptInput("")
+    setCaptureMode("voice")
+    setActiveVoiceField("practiceName")
     setStage("discovery")
   }, [selectedClientId])
+
+  useEffect(() => {
+    return () => {
+      stopStream()
+    }
+  }, [])
 
   const currentClient = useMemo(
     () => clients.find((client) => client.id === selectedClientId) ?? null,
     [clients, selectedClientId],
   )
+
+  const currentVoiceField = intakeFields.find((field) => field.key === activeVoiceField) || intakeFields[0]
+  const activeVoiceIndex = intakeFields.findIndex((field) => field.key === activeVoiceField)
 
   const planMutation = useMutation({
     mutationFn: () => generateWorkflowPlan(selectedClientId, intakeForm),
@@ -167,11 +347,57 @@ function ConsultingApp() {
     },
   })
 
+  const voiceMutation = useMutation({
+    mutationFn: (blob: Blob) =>
+      captureVoiceAnswer({
+        clientId: selectedClientId,
+        fieldKey: activeVoiceField,
+        answers: intakeForm,
+        audio: blob,
+        fileName: "voice-answer.webm",
+      }),
+    onSuccess: (result) => {
+      applyIntakeAutomation(result)
+      setLastTranscript(result.transcript)
+      if (result.autoAdvanceField && isIntakeField(result.autoAdvanceField)) {
+        setActiveVoiceField(result.autoAdvanceField)
+      }
+      setRecordingError("")
+    },
+    onError: (error: unknown) => {
+      setRecordingError(error instanceof Error ? error.message : "Voice capture failed.")
+    },
+  })
+
+  const transcriptImportMutation = useMutation({
+    mutationFn: () =>
+      importTranscriptToIntake({
+        clientId: selectedClientId,
+        transcript: transcriptInput.trim(),
+        source: "transcript_upload",
+        existingAnswers: intakeForm,
+      }),
+    onSuccess: (result) => {
+      applyIntakeAutomation(result)
+      setLastTranscript(result.transcriptSummary)
+      setRecordingError("")
+      const firstMissing = result.missingFields.find(isIntakeField)
+      if (firstMissing) {
+        setActiveVoiceField(firstMissing)
+      }
+      setCaptureMode("manual")
+    },
+    onError: (error: unknown) => {
+      setRecordingError(error instanceof Error ? error.message : "Transcript import failed.")
+    },
+  })
+
   const updateField = (field: keyof IntakeAnswers, value: string) => {
     setIntakeForm((prev) => ({ ...prev, [field]: value }))
   }
 
   const resetDiscovery = () => {
+    stopRecordingIfNeeded()
     setIntakeForm(emptyForm)
     setPlanData(null)
     setEditablePlan("")
@@ -180,6 +406,16 @@ function ConsultingApp() {
     setProposalTitle("")
     setAssistantMessages([])
     setSaveMessage("")
+    setFieldSignals({})
+    setInsight({
+      missingFields: [],
+      assumptions: [],
+      nextStep: "Capture enough discovery detail to build the internal plan.",
+    })
+    setLastTranscript("")
+    setTranscriptInput("")
+    setRecordingError("")
+    setActiveVoiceField("practiceName")
   }
 
   const sendAssistantMessage = () => {
@@ -193,6 +429,57 @@ function ConsultingApp() {
   const copyProposal = async () => {
     if (!proposal) return
     await navigator.clipboard.writeText(proposal)
+  }
+
+  const startRecording = async () => {
+    if (!selectedClientId || voiceMutation.isPending) return
+    if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setRecordingError("Voice intake is not supported in this browser.")
+      return
+    }
+    try {
+      setRecordingError("")
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+      chunksRef.current = []
+      const recorder = new MediaRecorder(stream)
+      recorderRef.current = recorder
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data)
+        }
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        })
+        stopStream()
+        setIsRecording(false)
+        if (blob.size > 0) {
+          voiceMutation.mutate(blob)
+        }
+      }
+      recorder.start()
+      setIsRecording(true)
+    } catch (error) {
+      setRecordingError(error instanceof Error ? error.message : "Microphone access failed.")
+      stopStream()
+    }
+  }
+
+  const stopRecordingIfNeeded = () => {
+    if (!recorderRef.current || recorderRef.current.state === "inactive") {
+      stopStream()
+      setIsRecording(false)
+      return
+    }
+    recorderRef.current.stop()
+  }
+
+  const loadTranscriptFile = async (file: File | null) => {
+    if (!file) return
+    const text = await file.text()
+    setTranscriptInput(text)
   }
 
   const canGeneratePlan = Boolean(selectedClientId && intakeForm.practiceName.trim())
@@ -212,6 +499,29 @@ function ConsultingApp() {
         animate: { opacity: 1, y: 0 },
         transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] as const },
       }
+
+  function applyIntakeAutomation(result: TranscriptImportResponse | VoiceCaptureResponse) {
+    setIntakeForm(result.answers)
+    setActivePolicy(result.token_policy)
+    setInsight({
+      transcriptSummary: "transcriptSummary" in result ? result.transcriptSummary : result.transcript,
+      missingFields: result.missingFields,
+      assumptions: result.assumptions,
+      nextStep: result.nextStep,
+    })
+    setFieldSignals((prev) => {
+      const next = { ...prev }
+      for (const suggestion of result.suggestedAnswers) {
+        if (!isIntakeField(suggestion.fieldKey)) continue
+        next[suggestion.fieldKey] = {
+          confidence: suggestion.confidence,
+          status: suggestion.status,
+          sourceExcerpt: suggestion.sourceExcerpt,
+        }
+      }
+      return next
+    })
+  }
 
   return (
     <div className="consulting-app">
@@ -324,154 +634,252 @@ function ConsultingApp() {
                       </div>
                     </div>
 
+                    <div className="capture-mode-bar card feature-surface">
+                      <div className="capture-mode-bar__header">
+                        <div>
+                          <div className="eyebrow">Capture mode</div>
+                          <div className="step-title">One intake object, multiple inputs</div>
+                        </div>
+                        <div className="muted">
+                          {insight.nextStep}
+                        </div>
+                      </div>
+                      <div className="capture-mode-tabs">
+                        {captureModes.map((mode) => (
+                          <button
+                            key={mode.id}
+                            type="button"
+                            className={`capture-mode-tab ${captureMode === mode.id ? "active" : ""}`}
+                            onClick={() => setCaptureMode(mode.id)}
+                          >
+                            <span className="icon">{mode.icon}</span>
+                            <span>{mode.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {captureMode === "voice" && (
+                      <motion.div className="card feature-surface voice-panel" {...reveal}>
+                        <div className="voice-panel__header">
+                          <div>
+                            <div className="eyebrow">Voice-first intake</div>
+                            <div className="step-title">{currentVoiceField.label}</div>
+                            <p className="muted">{currentVoiceField.prompt}</p>
+                          </div>
+                          <div className="voice-panel__progress">
+                            <span>
+                              {activeVoiceIndex + 1} / {intakeFields.length}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="voice-controls">
+                          <button
+                            className={`btn primary ${isRecording ? "is-recording" : ""}`}
+                            type="button"
+                            onClick={isRecording ? stopRecordingIfNeeded : startRecording}
+                            disabled={!selectedClientId || voiceMutation.isPending}
+                          >
+                            <FaMicrophone />
+                            {isRecording
+                              ? "Stop capture"
+                              : voiceMutation.isPending
+                                ? "Transcribing..."
+                                : "Record answer"}
+                          </button>
+                          <button
+                            className="btn ghost"
+                            type="button"
+                            onClick={() =>
+                              setActiveVoiceField(
+                                intakeFields[Math.max(0, activeVoiceIndex - 1)].key,
+                              )
+                            }
+                            disabled={activeVoiceIndex === 0}
+                          >
+                            Previous
+                          </button>
+                          <button
+                            className="btn ghost"
+                            type="button"
+                            onClick={() =>
+                              setActiveVoiceField(
+                                intakeFields[Math.min(intakeFields.length - 1, activeVoiceIndex + 1)].key,
+                              )
+                            }
+                            disabled={activeVoiceIndex === intakeFields.length - 1}
+                          >
+                            Next
+                          </button>
+                        </div>
+
+                        <div className="voice-meta-grid">
+                          <div className="voice-live card-shell">
+                            <div className="eyebrow">Latest transcript</div>
+                            <div className="voice-transcript">
+                              {lastTranscript || "Record an answer to capture transcript and auto-fill the intake."}
+                            </div>
+                          </div>
+                          <div className="voice-live card-shell">
+                            <div className="eyebrow">Auto-fill status</div>
+                            <div className="voice-autofill-list">
+                              {currentVoiceField && fieldSignals[currentVoiceField.key] ? (
+                                <div className="signal-chip">
+                                  <FaWaveSquare />
+                                  {Math.round((fieldSignals[currentVoiceField.key]?.confidence || 0) * 100)}% confidence
+                                </div>
+                              ) : (
+                                <div className="muted">No extracted answer yet.</div>
+                              )}
+                              {insight.missingFields.length > 0 && (
+                                <div className="muted">
+                                  {insight.missingFields.length} key fields still unresolved
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {recordingError && <div className="error">{recordingError}</div>}
+                      </motion.div>
+                    )}
+
+                    {captureMode === "transcript" && (
+                      <motion.div className="card feature-surface transcript-panel" {...reveal}>
+                        <div className="section-heading">
+                          <div>
+                            <div className="eyebrow">Transcript import</div>
+                            <div className="step-title">Paste or upload a meeting transcript</div>
+                          </div>
+                          <div className="header-actions">
+                            <label className="btn ghost transcript-upload">
+                              <FaUpload />
+                              Upload text
+                              <input
+                                type="file"
+                                accept=".txt,.md,.vtt,.srt"
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0] || null
+                                  void loadTranscriptFile(file)
+                                }}
+                              />
+                            </label>
+                            <button
+                              className="btn primary"
+                              type="button"
+                              onClick={() => transcriptImportMutation.mutate()}
+                              disabled={!selectedClientId || !transcriptInput.trim() || transcriptImportMutation.isPending}
+                            >
+                              {transcriptImportMutation.isPending ? "Importing..." : "Extract intake"}
+                            </button>
+                          </div>
+                        </div>
+                        <textarea
+                          className="input-area transcript-area"
+                          value={transcriptInput}
+                          onChange={(event) => setTranscriptInput(event.target.value)}
+                          placeholder="Paste a Zoom or meeting transcript here..."
+                        />
+                        {recordingError && <div className="error">{recordingError}</div>}
+                      </motion.div>
+                    )}
+
                     <motion.div
                       className="card form-card feature-surface"
                       whileHover={reduceMotion ? undefined : { y: -2 }}
                       transition={{ duration: 0.18 }}
                     >
-                      <div className="section">
-                        <div className="section-heading">
-                          <div className="eyebrow">Practice basics</div>
+                      {Object.entries(groupedFields).map(([group, fields]) => (
+                        <div className="section" key={group}>
+                          <div className="section-heading">
+                            <div className="eyebrow">{group}</div>
+                          </div>
+                          <div className={`grid ${fields.some((item) => item.multiline) ? "two-col" : fields.length > 2 ? "three-col" : "two-col"}`}>
+                            {fields.map((field) => (
+                              <Field
+                                key={field.key}
+                                label={field.label}
+                                badge={renderFieldSignal(fieldSignals[field.key])}
+                                onLabelClick={() => setActiveVoiceField(field.key)}
+                              >
+                                {field.multiline ? (
+                                  <textarea
+                                    value={intakeForm[field.key]}
+                                    onChange={(event) => updateField(field.key, event.target.value)}
+                                  />
+                                ) : (
+                                  <input
+                                    value={intakeForm[field.key]}
+                                    onChange={(event) => updateField(field.key, event.target.value)}
+                                  />
+                                )}
+                              </Field>
+                            ))}
+                          </div>
                         </div>
-                        <div className="grid two-col">
-                          <Field label="Practice name">
-                            <input
-                              value={intakeForm.practiceName}
-                              onChange={(event) => updateField("practiceName", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Primary contact">
-                            <input
-                              value={intakeForm.contactName}
-                              onChange={(event) => updateField("contactName", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Specialty">
-                            <input
-                              value={intakeForm.specialty}
-                              onChange={(event) => updateField("specialty", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Location">
-                            <input
-                              value={intakeForm.location}
-                              onChange={(event) => updateField("location", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Locations">
-                            <input
-                              value={intakeForm.numLocations}
-                              onChange={(event) => updateField("numLocations", event.target.value)}
-                            />
-                          </Field>
-                        </div>
-                      </div>
-
-                      <div className="section">
-                        <div className="section-heading">
-                          <div className="eyebrow">Scale</div>
-                        </div>
-                        <div className="grid three-col">
-                          <Field label="Providers">
-                            <input
-                              value={intakeForm.numProviders}
-                              onChange={(event) => updateField("numProviders", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Staff">
-                            <input
-                              value={intakeForm.numStaff}
-                              onChange={(event) => updateField("numStaff", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Exam rooms">
-                            <input
-                              value={intakeForm.numExamRooms}
-                              onChange={(event) => updateField("numExamRooms", event.target.value)}
-                            />
-                          </Field>
-                        </div>
-                      </div>
-
-                      <div className="section">
-                        <div className="section-heading">
-                          <div className="eyebrow">Systems</div>
-                        </div>
-                        <Field label="Current EHR / EMR">
-                          <input
-                            value={intakeForm.currentEHR}
-                            onChange={(event) => updateField("currentEHR", event.target.value)}
-                          />
-                        </Field>
-                        <Field label="Current IT environment">
-                          <textarea
-                            value={intakeForm.currentITSummary}
-                            onChange={(event) => updateField("currentITSummary", event.target.value)}
-                          />
-                        </Field>
-                      </div>
-
-                      <div className="section">
-                        <div className="section-heading">
-                          <div className="eyebrow">Pain points</div>
-                        </div>
-                        <div className="grid two-col">
-                          <Field label="Pain points">
-                            <textarea
-                              value={intakeForm.painPoints}
-                              onChange={(event) => updateField("painPoints", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Compliance concerns">
-                            <textarea
-                              value={intakeForm.complianceConcerns}
-                              onChange={(event) =>
-                                updateField("complianceConcerns", event.target.value)
-                              }
-                            />
-                          </Field>
-                        </div>
-                      </div>
-
-                      <div className="section">
-                        <div className="section-heading">
-                          <div className="eyebrow">Commercials</div>
-                        </div>
-                        <div className="grid three-col">
-                          <Field label="Budget">
-                            <input
-                              value={intakeForm.budget}
-                              onChange={(event) => updateField("budget", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Timeline">
-                            <input
-                              value={intakeForm.timeline}
-                              onChange={(event) => updateField("timeline", event.target.value)}
-                            />
-                          </Field>
-                          <Field label="Hosting preference">
-                            <input
-                              value={intakeForm.hostingPreference}
-                              onChange={(event) =>
-                                updateField("hostingPreference", event.target.value)
-                              }
-                            />
-                          </Field>
-                        </div>
-                      </div>
-
-                      <Field label="Additional notes">
-                        <textarea
-                          value={intakeForm.extraNotes}
-                          onChange={(event) => updateField("extraNotes", event.target.value)}
-                        />
-                      </Field>
+                      ))}
 
                       {planMutation.isError && (
                         <div className="error">Planning failed. Check policy or backend logs.</div>
                       )}
                     </motion.div>
+
+                    <div className="card feature-surface insights-panel">
+                      <div className="section-heading">
+                        <div>
+                          <div className="eyebrow">Automation review</div>
+                          <div className="step-title">Resolve only what still matters</div>
+                        </div>
+                      </div>
+
+                      <div className="insights-grid">
+                        <div className="card-shell">
+                          <div className="eyebrow">Transcript summary</div>
+                          <div className="workspace-copy">
+                            {insight.transcriptSummary || "Transcript-backed extraction appears here after voice capture or transcript import."}
+                          </div>
+                        </div>
+                        <div className="card-shell">
+                          <div className="eyebrow">Missing fields</div>
+                          {insight.missingFields.length > 0 ? (
+                            <div className="chip-cloud">
+                              {insight.missingFields.map((field) => (
+                                <button
+                                  key={field}
+                                  type="button"
+                                  className="signal-chip signal-chip--muted"
+                                  onClick={() => {
+                                    if (isIntakeField(field)) setActiveVoiceField(field)
+                                    setCaptureMode("voice")
+                                  }}
+                                >
+                                  <FaRegCircle />
+                                  {labelForField(field)}
+                                </button>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="muted">No major gaps flagged right now.</div>
+                          )}
+                        </div>
+                        <div className="card-shell">
+                          <div className="eyebrow">Assumptions</div>
+                          {insight.assumptions.length > 0 ? (
+                            <div className="question-list">
+                              {insight.assumptions.map((item) => (
+                                <div key={item} className="question-item">
+                                  <span className="question-item__bullet">•</span>
+                                  <span>{item}</span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="muted">No explicit assumptions captured yet.</div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </motion.div>
                 )}
 
@@ -500,8 +908,8 @@ function ConsultingApp() {
                       </div>
                     ) : (
                       <>
-                      <div className="workflow-panels">
-                        {planData.sections.map((section) => (
+                        <div className="workflow-panels">
+                          {planData.sections.map((section) => (
                             <motion.div
                               key={section.title}
                               className="card info-card feature-surface"
@@ -512,7 +920,7 @@ function ConsultingApp() {
                               <p className="workspace-copy">{section.content}</p>
                             </motion.div>
                           ))}
-                      </div>
+                        </div>
 
                         <div className="card feature-surface">
                           <div className="section-heading">
@@ -672,26 +1080,33 @@ function ConsultingApp() {
       </div>
     </div>
   )
+
+  function stopStream() {
+    streamRef.current?.getTracks().forEach((track) => track.stop())
+    streamRef.current = null
+    recorderRef.current = null
+    chunksRef.current = []
+  }
 }
 
 function stageTitle(stage: WorkspaceStage) {
   if (stage === "plan") return "Internal plan"
   if (stage === "proposal") return "Proposal"
-  return "Discovery"
+  return "Discovery workspace"
 }
 
 function stageSubtitle(stage: WorkspaceStage) {
   if (stage === "plan") return "Refine the internal draft before client-facing output."
   if (stage === "proposal") return "Polish the deliverable and save the working version."
-  return "Capture the engagement cleanly and move fast."
+  return "Capture discovery once, normalize it, and only resolve the remaining gaps."
 }
 
 function assistantPromptSuggestions(stage: WorkspaceStage) {
   if (stage === "discovery") {
     return [
-      "What is missing from discovery?",
-      "What should I clarify next?",
-      "What risks are already visible?",
+      "What is still missing from this intake?",
+      "Which answers are weak or contradictory?",
+      "What follow-up questions matter most?",
     ]
   }
   if (stage === "plan") {
@@ -723,10 +1138,41 @@ function buildAssistantContext(
   return `Current internal plan:\n${editablePlan}\n\nCurrent proposal draft:\n${proposal}`
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function renderFieldSignal(signal: IntakeSignal | undefined) {
+  if (!signal) return null
+  return (
+    <span className={`signal-chip ${signal.status === "ready" ? "signal-chip--ready" : "signal-chip--muted"}`}>
+      <FaWaveSquare />
+      {Math.round(signal.confidence * 100)}%
+    </span>
+  )
+}
+
+function labelForField(fieldKey: string) {
+  return intakeFields.find((field) => field.key === fieldKey)?.label || fieldKey
+}
+
+function isIntakeField(value: string): value is keyof IntakeAnswers {
+  return intakeFields.some((field) => field.key === value)
+}
+
+function Field({
+  label,
+  children,
+  badge,
+  onLabelClick,
+}: {
+  label: string
+  children: ReactNode
+  badge?: ReactNode
+  onLabelClick?: () => void
+}) {
   return (
     <div className="field">
-      <label>{label}</label>
+      <label className={onLabelClick ? "field-label field-label--interactive" : "field-label"} onClick={onLabelClick}>
+        <span>{label}</span>
+        {badge}
+      </label>
       {children}
     </div>
   )

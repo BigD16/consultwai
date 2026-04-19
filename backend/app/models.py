@@ -806,3 +806,70 @@ class ConsultingWorkflowChatRequest(SQLModel):
 class ConsultingWorkflowChatResponse(SQLModel):
     response: str
     token_policy: ClientTokenPolicyPublic
+
+
+class ConsultingIntakeDraftAnswers(SQLModel):
+    model_config = {"populate_by_name": True}
+
+    practice_name: str = Field(default="", alias="practiceName", max_length=255)
+    contact_name: str = Field(default="", alias="contactName", max_length=255)
+    specialty: str = Field(default="", max_length=255)
+    location: str = Field(default="", max_length=255)
+    num_providers: str = Field(default="", alias="numProviders", max_length=255)
+    num_staff: str = Field(default="", alias="numStaff", max_length=255)
+    num_exam_rooms: str = Field(default="", alias="numExamRooms", max_length=255)
+    num_locations: str = Field(default="", alias="numLocations", max_length=255)
+    current_ehr: str = Field(default="", alias="currentEHR", max_length=255)
+    current_it_summary: str = Field(default="", alias="currentITSummary")
+    pain_points: str = Field(default="", alias="painPoints")
+    compliance_concerns: str = Field(default="", alias="complianceConcerns")
+    budget: str = Field(default="", max_length=255)
+    timeline: str = Field(default="", max_length=255)
+    hosting_preference: str = Field(default="", alias="hostingPreference", max_length=255)
+    extra_notes: str = Field(default="", alias="extraNotes")
+
+
+class ConsultingIntakeSuggestion(SQLModel):
+    model_config = {"populate_by_name": True}
+
+    field_key: str = Field(alias="fieldKey", min_length=1, max_length=64)
+    value: str = Field(default="", max_length=8000)
+    confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    source_excerpt: str | None = Field(default=None, alias="sourceExcerpt", max_length=4000)
+    status: str = Field(default="review", max_length=32)
+
+
+class ConsultingTranscriptImportRequest(SQLModel):
+    model_config = {"populate_by_name": True}
+
+    client_id: uuid.UUID = Field(alias="clientId")
+    transcript: str = Field(min_length=1, max_length=120000)
+    source: str = Field(default="manual", max_length=64)
+    existing_answers: ConsultingIntakeDraftAnswers | None = Field(
+        default=None, alias="existingAnswers"
+    )
+
+
+class ConsultingTranscriptImportResponse(SQLModel):
+    model_config = {"populate_by_name": True}
+
+    transcript_summary: str = Field(alias="transcriptSummary")
+    answers: ConsultingIntakeDraftAnswers
+    suggested_answers: list[ConsultingIntakeSuggestion] = Field(alias="suggestedAnswers")
+    missing_fields: list[str] = Field(alias="missingFields")
+    assumptions: list[str]
+    next_step: str = Field(alias="nextStep")
+    token_policy: ClientTokenPolicyPublic
+
+
+class ConsultingVoiceCaptureResponse(SQLModel):
+    model_config = {"populate_by_name": True}
+
+    transcript: str
+    answers: ConsultingIntakeDraftAnswers
+    suggested_answers: list[ConsultingIntakeSuggestion] = Field(alias="suggestedAnswers")
+    missing_fields: list[str] = Field(alias="missingFields")
+    assumptions: list[str]
+    next_step: str = Field(alias="nextStep")
+    auto_advance_field: str | None = Field(default=None, alias="autoAdvanceField")
+    token_policy: ClientTokenPolicyPublic

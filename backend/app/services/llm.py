@@ -140,3 +140,68 @@ async def call_model(
         status_code=502,
         detail=f"Model returned an empty completion: {last_data}",
     )
+
+
+async def transcribe_audio(
+    *,
+    file_bytes: bytes,
+    file_name: str,
+    content_type: str | None = None,
+    prompt: str | None = None,
+) -> str:
+    if not settings.TRANSCRIPTION_ENDPOINT:
+        raise HTTPException(
+            status_code=500,
+            detail="Transcription endpoint is not configured.",
+        )
+
+    files: list[tuple[str, tuple[Any, ...]]] = [
+        (
+            "file",
+            (
+                file_name or "audio.webm",
+                file_bytes,
+                content_type or "application/octet-stream",
+            ),
+        ),
+        ("model", (None, settings.TRANSCRIPTION_MODEL)),
+    ]
+    if prompt:
+        files.append(("prompt", (None, prompt)))
+
+    async with httpx.AsyncClient(timeout=settings.LLM_TIMEOUT_SECONDS) as client:
+        try:
+            response = await client.post(
+                str(settings.TRANSCRIPTION_ENDPOINT),
+                files=files,
+                headers=_build_headers(),
+            )
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Error communicating with transcription service: {exc}",
+            ) from exc
+
+    try:
+        data: Any = response.json()
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid response from transcription service.",
+        ) from exc
+
+    if response.is_error:
+        detail = data.get("error") if isinstance(data, dict) else response.text
+        raise HTTPException(status_code=502, detail=f"Transcription error: {detail}")
+
+    if isinstance(data, dict):
+        text = data.get("text")
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    if isinstance(data, str) and data.strip():
+        return data.strip()
+
+    raise HTTPException(
+        status_code=502,
+        detail="Transcription service returned no transcript text.",
+    )

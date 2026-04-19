@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router"
 import { createFileRoute } from "@tanstack/react-router"
 import {
   ArrowRight,
-  AudioLines,
   Bot,
   CalendarDays,
   CheckCircle2,
@@ -23,7 +22,7 @@ import {
   useTransform,
   type Variants,
 } from "framer-motion"
-import { type CSSProperties, type ReactNode, useMemo, useRef, useState } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from "react"
 
 import { Logo } from "@/components/Common/Logo"
 import { useLandingMotion } from "@/hooks/useLandingMotion"
@@ -53,6 +52,14 @@ type MotionSectionProps = {
   className: string
   id?: string
   depth?: number
+}
+
+type PointerZoomImageProps = {
+  src: string
+  alt: string
+  frameClassName?: string
+  imageClassName?: string
+  zoomScale?: number
 }
 
 const navItems: NavItem[] = [
@@ -171,6 +178,33 @@ const benefits = [
   "Better organization across engagements",
   "More polished deliverables",
   "More time spent advising instead of formatting, typing, and chasing context",
+]
+
+const demoShots = [
+  {
+    src: "/landing/dashboard-consulting.png",
+    alt: "ConsultWAi consulting workspace showing voice intake, planning stages, and assistant panel.",
+    label: "Consulting Workspace",
+    caption: "Voice intake, structured planning, and an assistant layer in one view.",
+  },
+  {
+    src: "/landing/dashboard-clients.png",
+    alt: "ConsultWAi client workspace showing client records and saved proposal summaries.",
+    label: "Client Workspace",
+    caption: "Keep clients, proposals, and token policy linked in one operating surface.",
+  },
+  {
+    src: "/landing/dashboard-proposals.png",
+    alt: "ConsultWAi proposal pipeline showing saved proposal versions and proposal actions.",
+    label: "Proposal Pipeline",
+    caption: "Version history, sharing, and conversion all managed in one proposal workflow.",
+  },
+  {
+    src: "/landing/dashboard-portal.png",
+    alt: "ConsultWAi client portal view with shared files, project updates, open items, and messages.",
+    label: "Client Portal",
+    caption: "Client-facing collaboration without leaving the platform.",
+  },
 ]
 
 const heroContainerVariants: Variants = {
@@ -309,6 +343,119 @@ function InteractivePanel({ children, className, intensity = 1 }: InteractivePan
   )
 }
 
+function PointerZoomImage({
+  src,
+  alt,
+  frameClassName,
+  imageClassName,
+  zoomScale = 1.3,
+}: PointerZoomImageProps) {
+  const prefersReducedMotion = useReducedMotion()
+  const isMobile = useIsMobile()
+  const allowMotion = !prefersReducedMotion && !isMobile
+  const frameRef = useRef<HTMLDivElement | null>(null)
+  const imageRef = useRef<HTMLImageElement | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const targetRef = useRef({ x: 0.5, y: 0.5, hover: 0 })
+  const currentRef = useRef({ x: 0.5, y: 0.5, hover: 0 })
+
+  const updateImageTransform = () => {
+    rafRef.current = null
+
+    const frame = frameRef.current
+    const image = imageRef.current
+
+    if (!frame || !image) return
+
+    const target = targetRef.current
+    const current = currentRef.current
+
+    current.x += (target.x - current.x) * 0.16
+    current.y += (target.y - current.y) * 0.16
+    current.hover += (target.hover - current.hover) * 0.14
+
+    const frameWidth = frame.clientWidth
+    const frameHeight = frame.clientHeight
+    const scale = 1 + (zoomScale - 1) * current.hover
+    const maxOffsetX = frameWidth * (scale - 1) * 0.42
+    const maxOffsetY = frameHeight * (scale - 1) * 0.38
+    const offsetX = (0.5 - current.x) * 2 * maxOffsetX
+    const offsetY = (0.5 - current.y) * 2 * maxOffsetY
+
+    frame.style.setProperty("--zoom-pointer-x", `${current.x * 100}%`)
+    frame.style.setProperty("--zoom-pointer-y", `${current.y * 100}%`)
+    frame.style.setProperty("--zoom-hover", current.hover.toFixed(3))
+    image.style.transform = `translate3d(${offsetX}px, ${offsetY}px, 0) scale(${scale})`
+
+    const isSettled =
+      Math.abs(target.x - current.x) < 0.001 &&
+      Math.abs(target.y - current.y) < 0.001 &&
+      Math.abs(target.hover - current.hover) < 0.001
+
+    if (!isSettled) {
+      rafRef.current = requestAnimationFrame(updateImageTransform)
+    }
+  }
+
+  const queueAnimation = () => {
+    if (rafRef.current !== null) return
+    rafRef.current = requestAnimationFrame(updateImageTransform)
+  }
+
+  useEffect(() => {
+    const frame = frameRef.current
+    const image = imageRef.current
+
+    if (!frame || !image) return
+
+    if (!allowMotion) {
+      frame.style.setProperty("--zoom-pointer-x", "50%")
+      frame.style.setProperty("--zoom-pointer-y", "50%")
+      frame.style.setProperty("--zoom-hover", "0")
+      image.style.transform = "translate3d(0px, 0px, 0) scale(1)"
+      return
+    }
+
+    queueAnimation()
+
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
+    }
+  }, [allowMotion, zoomScale])
+
+  const handlePointerMove = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!allowMotion) return
+
+    const rect = event.currentTarget.getBoundingClientRect()
+    targetRef.current = {
+      x: Math.min(Math.max((event.clientX - rect.left) / rect.width, 0), 1),
+      y: Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1),
+      hover: 1,
+    }
+    queueAnimation()
+  }
+
+  const handlePointerLeave = () => {
+    targetRef.current = { x: 0.5, y: 0.5, hover: 0 }
+    queueAnimation()
+  }
+
+  return (
+    <div
+      ref={frameRef}
+      className={frameClassName}
+      onMouseEnter={handlePointerMove}
+      onMouseMove={handlePointerMove}
+      onMouseLeave={handlePointerLeave}
+    >
+      <img ref={imageRef} src={src} alt={alt} className={imageClassName} loading="eager" />
+    </div>
+  )
+}
+
 function LandingPage() {
   const { allowMotion, heroCopyY, heroVisualY, orbOneY, orbTwoY, gridY, gridOpacity, navBackground, navBorder, navShadow } =
     useLandingMotion()
@@ -412,19 +559,19 @@ function LandingPage() {
           >
             <motion.span className="landing-pill" variants={heroItemVariants}>
               <Sparkles />
-              AI-native consulting operations
+              Founder-led AI consulting platform
             </motion.span>
             <div className="landing-hero__headline-wrap">
               <motion.h1 variants={heroItemVariants}>
-                The AI consulting workflow platform built to move from conversation to proposal at startup speed.
+                AI-Powered Consulting, Built for Real Work
               </motion.h1>
             </div>
             <motion.p variants={heroItemVariants}>
-              ConsultWAi helps consultants and firms run faster, smarter, more automated client engagements by turning live conversations into structured plans, polished deliverables, and clean follow-up workflows.
+              Plan projects, manage clients, and generate professional proposals-all with an AI assistant that actually understands your workflow.
             </motion.p>
             <motion.div className="landing-hero__actions" variants={heroItemVariants}>
               <Link to="/login" className="landing-button landing-button--primary landing-button--lg">
-                Start the workflow
+                Get Started
                 <ArrowRight />
               </Link>
               <button
@@ -432,21 +579,24 @@ function LandingPage() {
                 className="landing-button landing-button--secondary landing-button--lg"
                 onClick={() => scrollToSection("product")}
               >
-                See the platform
+                View Demo
               </button>
+            </motion.div>
+            <motion.div className="landing-hero__trustline" variants={heroItemVariants}>
+              <span>Built by consultants, for consultants</span>
             </motion.div>
             <motion.div className="landing-hero__microproof" variants={heroItemVariants}>
               <span>
                 <CheckCircle2 />
-                Faster proposal turnaround
+                Founder-led consulting workflow design
               </span>
               <span>
                 <CheckCircle2 />
-                Less consultant admin drag
+                Human, credible, AI-native positioning
               </span>
               <span>
                 <CheckCircle2 />
-                Enterprise-ready workflow control
+                Premium operating system for consultants
               </span>
             </motion.div>
             <motion.button
@@ -469,72 +619,23 @@ function LandingPage() {
             transition={allowMotion ? { duration: 1.05, delay: 0.22, ease: [0.22, 1, 0.36, 1] } : undefined}
             style={heroVisualStyle}
           >
-            <InteractivePanel className="hero-mockup-shell" intensity={1.15}>
-              <div className="hero-mockup" style={heroPanelStyle}>
-                <div className="hero-mockup__chrome">
-                  <span />
-                  <span />
-                  <span />
+            <InteractivePanel className="hero-portrait-shell" intensity={0.72}>
+              <div className="hero-portrait" style={heroPanelStyle}>
+                <div className="hero-portrait__media-wrap">
+                  <PointerZoomImage
+                    src="/landing/dashboard-hero.png"
+                    alt="ConsultWAi dashboard showing schedule, tasks, and meeting intelligence."
+                    frameClassName="hero-portrait__zoom-frame"
+                    imageClassName="hero-portrait__image"
+                    zoomScale={1.3}
+                  />
+                  <div className="hero-portrait__overlay" />
                 </div>
 
-                <div className="hero-mockup__header">
-                  <div>
-                    <div className="hero-mockup__eyebrow">ConsultWAi command layer</div>
-                    <div className="hero-mockup__headline">Engagement pipeline</div>
-                  </div>
-                  <div className="hero-mockup__badge">AI active</div>
-                </div>
-
-                <div className="hero-mockup__main">
-                  <div className="hero-mockup__panel hero-mockup__panel--primary">
-                    <div className="hero-mockup__metric">
-                      <span>Live intake</span>
-                      <strong>Voice → structured brief</strong>
-                    </div>
-                    <div className="hero-mockup__wave">
-                      <AudioLines />
-                      <div className="hero-mockup__bars">
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                      </div>
-                    </div>
-                    <p>
-                      Capture client context in real time, organize it instantly, and keep the engagement moving without stopping to type.
-                    </p>
-                  </div>
-
-                  <div className="hero-mockup__stack">
-                    <div className="hero-mockup__panel">
-                      <div className="hero-mockup__row">
-                        <FolderKanban />
-                        <div>
-                          <strong>Project planning</strong>
-                          <span>Auto-group next steps, risks, and architecture notes</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="hero-mockup__panel">
-                      <div className="hero-mockup__row">
-                        <FileText />
-                        <div>
-                          <strong>Proposal builder</strong>
-                          <span>Turn planning drafts into polished client deliverables</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="hero-mockup__panel">
-                      <div className="hero-mockup__row">
-                        <Users />
-                        <div>
-                          <strong>Client records</strong>
-                          <span>Keep proposals, notes, and follow-up linked to every account</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                <div className="hero-portrait__card hero-portrait__card--top">
+                  <div className="hero-portrait__eyebrow">ConsultWAi</div>
+                  <strong>Live product view</strong>
+                  <span>Real workflow surfaces for consultants, proposals, and client delivery.</span>
                 </div>
               </div>
             </InteractivePanel>
@@ -571,7 +672,7 @@ function LandingPage() {
 
         <MotionSection id="product" className="landing-section" depth={34}>
           <Reveal className="section-intro" distance={24}>
-            <span className="section-intro__eyebrow">Product</span>
+            <span className="section-intro__eyebrow">Product Demo</span>
             <h2>ConsultWAi is the operating system for modern consulting workflows.</h2>
             <p>
               It gives consultants one AI-powered platform for managing discovery, planning, proposals, clients, and follow-up from the first conversation through the final deliverable.
@@ -585,6 +686,28 @@ function LandingPage() {
                   <span className="overview-card__eyebrow">{card.eyebrow}</span>
                   <h3>{card.title}</h3>
                   <p>{card.copy}</p>
+                </InteractivePanel>
+              </Reveal>
+            ))}
+          </div>
+
+          <div className="demo-grid">
+            {demoShots.map((shot, index) => (
+              <Reveal key={shot.label} delay={index * 70} distance={24}>
+                <InteractivePanel className="demo-shot" intensity={0.82}>
+                  <div className="demo-shot__media">
+                    <PointerZoomImage
+                      src={shot.src}
+                      alt={shot.alt}
+                      frameClassName="demo-shot__zoom-frame"
+                      imageClassName="demo-shot__image"
+                      zoomScale={1.26}
+                    />
+                  </div>
+                  <div className="demo-shot__meta">
+                    <span className="demo-shot__label">{shot.label}</span>
+                    <p>{shot.caption}</p>
+                  </div>
                 </InteractivePanel>
               </Reveal>
             ))}
@@ -697,6 +820,30 @@ function LandingPage() {
               </Reveal>
             ))}
           </div>
+        </MotionSection>
+
+        <MotionSection className="landing-section" depth={22}>
+          <Reveal className="founder-section" distance={26}>
+            <div className="founder-section__copy">
+              <span className="section-intro__eyebrow">Founder</span>
+              <h2>Built from a real consulting workflow problem.</h2>
+              <p>
+                I&apos;m a Computer Science senior at UC Santa Cruz. During my internship with an IT company, I saw how much time consultants lost building proposals manually and working across disconnected tools. That experience led me to build ConsultWAi-a modern consulting platform that uses AI to reduce friction from discovery through delivery.
+              </p>
+            </div>
+
+            <div className="founder-section__visual">
+              <InteractivePanel className="founder-photo-shell" intensity={0.74}>
+                <div className="founder-photo">
+                  <img
+                    src="/founder-hero.jpg"
+                    alt="ConsultWAi founder in a dark suit standing outdoors near the waterfront."
+                    loading="lazy"
+                  />
+                </div>
+              </InteractivePanel>
+            </div>
+          </Reveal>
         </MotionSection>
 
         <MotionSection id="contact" className="landing-section" depth={22}>

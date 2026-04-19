@@ -36,6 +36,142 @@ function normalizeProposalDraft(draft: RawProposalDraft): ProposalDraftRecord {
   }
 }
 
+type RawIntakeDraftAnswers = {
+  practiceName?: string
+  contactName?: string
+  specialty?: string
+  location?: string
+  numProviders?: string
+  numStaff?: string
+  numExamRooms?: string
+  numLocations?: string
+  currentEHR?: string
+  currentITSummary?: string
+  painPoints?: string
+  complianceConcerns?: string
+  budget?: string
+  timeline?: string
+  hostingPreference?: string
+  extraNotes?: string
+  practice_name?: string
+  contact_name?: string
+  num_providers?: string
+  num_staff?: string
+  num_exam_rooms?: string
+  num_locations?: string
+  current_ehr?: string
+  current_it_summary?: string
+  pain_points?: string
+  compliance_concerns?: string
+  hosting_preference?: string
+  extra_notes?: string
+}
+
+type RawIntakeSuggestion = {
+  fieldKey?: string
+  field_key?: string
+  value?: string
+  confidence?: number
+  sourceExcerpt?: string | null
+  source_excerpt?: string | null
+  status?: string
+}
+
+type RawTranscriptImportResponse = {
+  transcriptSummary?: string
+  transcript_summary?: string
+  answers?: RawIntakeDraftAnswers
+  suggestedAnswers?: RawIntakeSuggestion[]
+  suggested_answers?: RawIntakeSuggestion[]
+  missingFields?: string[]
+  missing_fields?: string[]
+  assumptions?: string[]
+  nextStep?: string
+  next_step?: string
+  token_policy: ClientTokenPolicy
+}
+
+type RawVoiceCaptureResponse = {
+  transcript?: string
+  answers?: RawIntakeDraftAnswers
+  suggestedAnswers?: RawIntakeSuggestion[]
+  suggested_answers?: RawIntakeSuggestion[]
+  missingFields?: string[]
+  missing_fields?: string[]
+  assumptions?: string[]
+  nextStep?: string
+  next_step?: string
+  autoAdvanceField?: string | null
+  auto_advance_field?: string | null
+  token_policy: ClientTokenPolicy
+}
+
+function normalizeIntakeAnswers(answers?: RawIntakeDraftAnswers): IntakeDraftAnswers {
+  return {
+    practiceName: answers?.practiceName ?? answers?.practice_name ?? "",
+    contactName: answers?.contactName ?? answers?.contact_name ?? "",
+    specialty: answers?.specialty ?? "",
+    location: answers?.location ?? "",
+    numProviders: answers?.numProviders ?? answers?.num_providers ?? "",
+    numStaff: answers?.numStaff ?? answers?.num_staff ?? "",
+    numExamRooms: answers?.numExamRooms ?? answers?.num_exam_rooms ?? "",
+    numLocations: answers?.numLocations ?? answers?.num_locations ?? "",
+    currentEHR: answers?.currentEHR ?? answers?.current_ehr ?? "",
+    currentITSummary: answers?.currentITSummary ?? answers?.current_it_summary ?? "",
+    painPoints: answers?.painPoints ?? answers?.pain_points ?? "",
+    complianceConcerns:
+      answers?.complianceConcerns ?? answers?.compliance_concerns ?? "",
+    budget: answers?.budget ?? "",
+    timeline: answers?.timeline ?? "",
+    hostingPreference:
+      answers?.hostingPreference ?? answers?.hosting_preference ?? "",
+    extraNotes: answers?.extraNotes ?? answers?.extra_notes ?? "",
+  }
+}
+
+function normalizeIntakeSuggestion(suggestion: RawIntakeSuggestion): IntakeSuggestion {
+  return {
+    fieldKey: suggestion.fieldKey ?? suggestion.field_key ?? "",
+    value: suggestion.value ?? "",
+    confidence: suggestion.confidence ?? 0,
+    sourceExcerpt: suggestion.sourceExcerpt ?? suggestion.source_excerpt ?? null,
+    status: suggestion.status ?? "review",
+  }
+}
+
+function normalizeTranscriptImportResponse(
+  response: RawTranscriptImportResponse,
+): TranscriptImportResponse {
+  return {
+    transcriptSummary: response.transcriptSummary ?? response.transcript_summary ?? "",
+    answers: normalizeIntakeAnswers(response.answers),
+    suggestedAnswers: (response.suggestedAnswers ?? response.suggested_answers ?? []).map(
+      normalizeIntakeSuggestion,
+    ),
+    missingFields: response.missingFields ?? response.missing_fields ?? [],
+    assumptions: response.assumptions ?? [],
+    nextStep: response.nextStep ?? response.next_step ?? "",
+    token_policy: response.token_policy,
+  }
+}
+
+function normalizeVoiceCaptureResponse(
+  response: RawVoiceCaptureResponse,
+): VoiceCaptureResponse {
+  return {
+    transcript: response.transcript ?? "",
+    answers: normalizeIntakeAnswers(response.answers),
+    suggestedAnswers: (response.suggestedAnswers ?? response.suggested_answers ?? []).map(
+      normalizeIntakeSuggestion,
+    ),
+    missingFields: response.missingFields ?? response.missing_fields ?? [],
+    assumptions: response.assumptions ?? [],
+    nextStep: response.nextStep ?? response.next_step ?? "",
+    autoAdvanceField: response.autoAdvanceField ?? response.auto_advance_field ?? null,
+    token_policy: response.token_policy,
+  }
+}
+
 export async function sendChat(prompt: string): Promise<string> {
   const response = await axios.post<{ response: string }>(
     `${apiRoot}/chat`,
@@ -112,6 +248,65 @@ export async function generateWorkflowProposal(
   return response.data
 }
 
+export async function importTranscriptToIntake(payload: {
+  clientId: string
+  transcript: string
+  source?: string
+  existingAnswers?: IntakeDraftAnswers
+}): Promise<TranscriptImportResponse> {
+  const response = await axios.post<RawTranscriptImportResponse>(
+    `${apiRoot}/workflow/import-transcript`,
+    {
+      client_id: payload.clientId,
+      transcript: payload.transcript,
+      source: payload.source || "manual",
+      existing_answers: payload.existingAnswers
+        ? {
+            practice_name: payload.existingAnswers.practiceName,
+            contact_name: payload.existingAnswers.contactName,
+            specialty: payload.existingAnswers.specialty,
+            location: payload.existingAnswers.location,
+            num_providers: payload.existingAnswers.numProviders,
+            num_staff: payload.existingAnswers.numStaff,
+            num_exam_rooms: payload.existingAnswers.numExamRooms,
+            num_locations: payload.existingAnswers.numLocations,
+            current_ehr: payload.existingAnswers.currentEHR,
+            current_it_summary: payload.existingAnswers.currentITSummary,
+            pain_points: payload.existingAnswers.painPoints,
+            compliance_concerns: payload.existingAnswers.complianceConcerns,
+            budget: payload.existingAnswers.budget,
+            timeline: payload.existingAnswers.timeline,
+            hosting_preference: payload.existingAnswers.hostingPreference,
+            extra_notes: payload.existingAnswers.extraNotes,
+          }
+        : undefined,
+    },
+    { headers: authHeaders() },
+  )
+  return normalizeTranscriptImportResponse(response.data)
+}
+
+export async function captureVoiceAnswer(payload: {
+  clientId: string
+  fieldKey: keyof IntakeAnswers | string
+  answers: IntakeDraftAnswers
+  audio: Blob
+  fileName?: string
+}): Promise<VoiceCaptureResponse> {
+  const form = new FormData()
+  form.append("client_id", payload.clientId)
+  form.append("field_key", String(payload.fieldKey))
+  form.append("answers_json", JSON.stringify(payload.answers))
+  form.append("audio_file", payload.audio, payload.fileName || "voice-answer.webm")
+
+  const response = await axios.post<RawVoiceCaptureResponse>(
+    `${apiRoot}/workflow/voice-capture`,
+    form,
+    { headers: authHeaders() },
+  )
+  return normalizeVoiceCaptureResponse(response.data)
+}
+
 export async function sendWorkflowChat(payload: {
   clientId: string
   question: string
@@ -172,6 +367,37 @@ export type IntakeAnswers = {
   timeline: string
   hostingPreference: string
   extraNotes: string
+}
+
+export type IntakeDraftAnswers = IntakeAnswers
+
+export type IntakeSuggestion = {
+  fieldKey: keyof IntakeAnswers | string
+  value: string
+  confidence: number
+  sourceExcerpt: string | null
+  status: string
+}
+
+export type TranscriptImportResponse = {
+  transcriptSummary: string
+  answers: IntakeDraftAnswers
+  suggestedAnswers: IntakeSuggestion[]
+  missingFields: string[]
+  assumptions: string[]
+  nextStep: string
+  token_policy: ClientTokenPolicy
+}
+
+export type VoiceCaptureResponse = {
+  transcript: string
+  answers: IntakeDraftAnswers
+  suggestedAnswers: IntakeSuggestion[]
+  missingFields: string[]
+  assumptions: string[]
+  nextStep: string
+  autoAdvanceField: string | null
+  token_policy: ClientTokenPolicy
 }
 
 export type ConsultingPlanSection = {

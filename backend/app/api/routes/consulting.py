@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from sqlmodel import func, select
 
@@ -18,12 +18,17 @@ from app.models import (
     ClientTokenPolicyPublic,
     ConsultantProfilePublic,
     ConsultingPlanSection,
+    ConsultingIntakeDraftAnswers,
+    ConsultingIntakeSuggestion,
+    ConsultingTranscriptImportRequest,
+    ConsultingTranscriptImportResponse,
     ConsultingWorkflowChatRequest,
     ConsultingWorkflowChatResponse,
     ConsultingWorkflowIntakeRequest,
     ConsultingWorkflowPlanResponse,
     ConsultingWorkflowProposalRequest,
     ConsultingWorkflowProposalResponse,
+    ConsultingVoiceCaptureResponse,
     Message,
     ProposalDraft,
     ProposalDraftListItem,
@@ -34,7 +39,7 @@ from app.models import (
     SharedProposalPublic,
     User,
 )
-from app.services.llm import call_model, estimate_text_tokens
+from app.services.llm import call_model, estimate_text_tokens, transcribe_audio
 
 router = APIRouter(
     prefix="/consulting",
@@ -187,6 +192,60 @@ OUT_OF_SCOPE_MARKERS = (
     "clinical diagnosis",
     "legal opinion",
 )
+
+INTAKE_FIELD_ORDER: list[tuple[str, str]] = [
+    ("practice_name", "Practice name"),
+    ("contact_name", "Primary contact"),
+    ("specialty", "Specialty"),
+    ("location", "Location"),
+    ("num_locations", "Locations"),
+    ("num_providers", "Providers"),
+    ("num_staff", "Staff"),
+    ("num_exam_rooms", "Exam rooms"),
+    ("current_ehr", "Current EHR / EMR"),
+    ("current_it_summary", "Current IT environment"),
+    ("pain_points", "Pain points"),
+    ("compliance_concerns", "Compliance concerns"),
+    ("budget", "Budget"),
+    ("timeline", "Timeline"),
+    ("hosting_preference", "Hosting preference"),
+    ("extra_notes", "Additional notes"),
+]
+
+FIELD_ALIAS_MAP = {
+    "practiceName": "practice_name",
+    "contactName": "contact_name",
+    "numProviders": "num_providers",
+    "numStaff": "num_staff",
+    "numExamRooms": "num_exam_rooms",
+    "numLocations": "num_locations",
+    "currentEHR": "current_ehr",
+    "currentITSummary": "current_it_summary",
+    "painPoints": "pain_points",
+    "complianceConcerns": "compliance_concerns",
+    "hostingPreference": "hosting_preference",
+    "extraNotes": "extra_notes",
+}
+FIELD_NAME_MAP = {snake: label for snake, label in INTAKE_FIELD_ORDER}
+FIELD_NAME_MAP.update({camel: FIELD_NAME_MAP[snake] for camel, snake in FIELD_ALIAS_MAP.items()})
+SNAKE_TO_CAMEL_MAP = {
+    "practice_name": "practiceName",
+    "contact_name": "contactName",
+    "specialty": "specialty",
+    "location": "location",
+    "num_providers": "numProviders",
+    "num_staff": "numStaff",
+    "num_exam_rooms": "numExamRooms",
+    "num_locations": "numLocations",
+    "current_ehr": "currentEHR",
+    "current_it_summary": "currentITSummary",
+    "pain_points": "painPoints",
+    "compliance_concerns": "complianceConcerns",
+    "budget": "budget",
+    "timeline": "timeline",
+    "hosting_preference": "hostingPreference",
+    "extra_notes": "extraNotes",
+}
 
 
 class ChatRequest(BaseModel):
@@ -570,6 +629,273 @@ Additional Notes:
 """.strip()
 
 
+def _normalize_field_key(field_key: str) -> str:
+    candidate = field_key.strip()
+    if candidate in FIELD_ALIAS_MAP:
+        return FIELD_ALIAS_MAP[candidate]
+    return candidate
+
+
+def _empty_intake_draft() -> ConsultingIntakeDraftAnswers:
+    return ConsultingIntakeDraftAnswers()
+
+
+def _draft_from_answers(answers: Any) -> ConsultingIntakeDraftAnswers:
+    if isinstance(answers, ConsultingIntakeDraftAnswers):
+        return answers
+    if hasattr(answers, "model_dump"):
+        return ConsultingIntakeDraftAnswers.model_validate(
+            answers.model_dump(by_alias=True)
+        )
+    if isinstance(answers, dict):
+        return ConsultingIntakeDraftAnswers.model_validate(answers)
+    return _empty_intake_draft()
+
+
+def _draft_to_lines(answers: ConsultingIntakeDraftAnswers) -> str:
+    values = answers.model_dump()
+    lines: list[str] = []
+    for field_key, label in INTAKE_FIELD_ORDER:
+        value = str(values.get(field_key, "") or "").strip()
+        if value:
+            lines.append(f"{label}: {value}")
+    return "\n".join(lines) if lines else "No intake fields captured yet."
+
+
+def _merge_draft_answers(
+    base: ConsultingIntakeDraftAnswers,
+    updates: dict[str, str] | ConsultingIntakeDraftAnswers,
+) -> ConsultingIntakeDraftAnswers:
+    merged = base.model_dump()
+    if isinstance(updates, ConsultingIntakeDraftAnswers):
+        update_data = updates.model_dump()
+    else:
+        update_data = updates
+    for key, value in update_data.items():
+        normalized_key = _normalize_field_key(key)
+        if normalized_key in merged and value is not None:
+            merged[normalized_key] = str(value)
+    return ConsultingIntakeDraftAnswers.model_validate(merged)
+
+
+def _missing_fields(answers: ConsultingIntakeDraftAnswers) -> list[str]:
+    values = answers.model_dump()
+    required = [
+        "practice_name",
+        "specialty",
+        "location",
+        "num_locations",
+        "num_providers",
+        "num_staff",
+        "current_ehr",
+        "pain_points",
+        "budget",
+        "timeline",
+    ]
+    missing = [SNAKE_TO_CAMEL_MAP[key] for key in required if not str(values.get(key, "") or "").strip()]
+    return missing
+
+
+def _next_field_after(field_key: str, answers: ConsultingIntakeDraftAnswers) -> str | None:
+    normalized = _normalize_field_key(field_key)
+    ordered_keys = [key for key, _ in INTAKE_FIELD_ORDER]
+    if normalized not in ordered_keys:
+        missing = _missing_fields(answers)
+        return missing[0] if missing else None
+
+    values = answers.model_dump()
+    start_index = ordered_keys.index(normalized) + 1
+    for key in ordered_keys[start_index:]:
+        if not str(values.get(key, "") or "").strip():
+            return SNAKE_TO_CAMEL_MAP[key]
+    missing = _missing_fields(answers)
+    return missing[0] if missing else None
+
+
+def _fallback_voice_fill(
+    *,
+    field_key: str,
+    transcript: str,
+    answers: ConsultingIntakeDraftAnswers,
+) -> ConsultingVoiceCaptureResponse:
+    normalized = _normalize_field_key(field_key)
+    merged_answers = _merge_draft_answers(answers, {normalized: transcript.strip()})
+    missing_fields = _missing_fields(merged_answers)
+    next_field = missing_fields[0] if missing_fields else None
+    return ConsultingVoiceCaptureResponse(
+        transcript=transcript.strip(),
+        answers=merged_answers,
+        suggested_answers=[
+            ConsultingIntakeSuggestion(
+                field_key=SNAKE_TO_CAMEL_MAP.get(normalized, normalized),
+                value=transcript.strip(),
+                confidence=0.62,
+                source_excerpt=transcript.strip()[:4000],
+                status="review",
+            )
+        ],
+        missing_fields=missing_fields,
+        assumptions=[],
+        next_step="Review the extracted answer and continue the intake.",
+        auto_advance_field=next_field,
+        token_policy=ClientTokenPolicyPublic(
+            client_id=UUID(int=0),
+            monthly_token_limit=0,
+            max_input_tokens=0,
+            max_output_tokens=0,
+            guardrail_level="standard",
+            current_month_tokens_used=0,
+            remaining_tokens=0,
+        ),
+    )
+
+
+def _fallback_transcript_import(
+    *,
+    transcript: str,
+    answers: ConsultingIntakeDraftAnswers,
+) -> tuple[ConsultingIntakeDraftAnswers, list[ConsultingIntakeSuggestion], list[str], list[str], str]:
+    merged_answers = _merge_draft_answers(
+        answers,
+        {
+            "current_it_summary": transcript.strip()[:4000],
+            "extra_notes": transcript.strip()[:8000],
+        },
+    )
+    suggestions = [
+        ConsultingIntakeSuggestion(
+            field_key="currentITSummary",
+            value=transcript.strip()[:4000],
+            confidence=0.55,
+            source_excerpt=transcript.strip()[:4000],
+            status="review",
+        ),
+        ConsultingIntakeSuggestion(
+            field_key="extraNotes",
+            value=transcript.strip()[:8000],
+            confidence=0.5,
+            source_excerpt=transcript.strip()[:4000],
+            status="review",
+        ),
+    ]
+    return (
+        merged_answers,
+        suggestions,
+        _missing_fields(merged_answers),
+        ["Transcript import fell back to raw notes because structured extraction failed."],
+        "Review the extracted notes, confirm missing fields, and continue with follow-up questions.",
+    )
+
+
+def _transcript_import_prompt(
+    *,
+    transcript: str,
+    source: str,
+    answers: ConsultingIntakeDraftAnswers,
+) -> str:
+    return f"""
+Source: {source}
+
+Existing intake values:
+{_draft_to_lines(answers)}
+
+Transcript:
+{transcript}
+""".strip()
+
+
+SYSTEM_TRANSCRIPT_IMPORT = """
+You are extracting a consulting discovery transcript into a structured intake record for ConsultWAI.
+
+Return strict JSON with this shape:
+{
+  "transcript_summary": "short summary",
+  "answers": {
+    "practice_name": "",
+    "contact_name": "",
+    "specialty": "",
+    "location": "",
+    "num_providers": "",
+    "num_staff": "",
+    "num_exam_rooms": "",
+    "num_locations": "",
+    "current_ehr": "",
+    "current_it_summary": "",
+    "pain_points": "",
+    "compliance_concerns": "",
+    "budget": "",
+    "timeline": "",
+    "hosting_preference": "",
+    "extra_notes": ""
+  },
+  "suggested_answers": [
+    {
+      "field_key": "practice_name",
+      "value": "Acme Medical",
+      "confidence": 0.92,
+      "source_excerpt": "..."
+    }
+  ],
+  "missing_fields": ["budget", "timeline"],
+  "assumptions": ["..."],
+  "next_step": "..."
+}
+
+Rules:
+- Use valid JSON only.
+- Merge with any existing intake values when they are stronger or more explicit.
+- Prefer concise field values over long prose.
+- Leave unknown values as empty strings.
+- Only mark fields as high confidence if the transcript clearly supports them.
+- Use snake_case field keys.
+"""
+
+
+SYSTEM_VOICE_FIELD_EXTRACT = """
+You are extracting a single spoken answer into the ConsultWAI intake schema.
+
+Return strict JSON:
+{
+  "answers": {
+    "practice_name": "",
+    "contact_name": "",
+    "specialty": "",
+    "location": "",
+    "num_providers": "",
+    "num_staff": "",
+    "num_exam_rooms": "",
+    "num_locations": "",
+    "current_ehr": "",
+    "current_it_summary": "",
+    "pain_points": "",
+    "compliance_concerns": "",
+    "budget": "",
+    "timeline": "",
+    "hosting_preference": "",
+    "extra_notes": ""
+  },
+  "suggested_answers": [
+    {
+      "field_key": "num_staff",
+      "value": "18",
+      "confidence": 0.84,
+      "source_excerpt": "..."
+    }
+  ],
+  "missing_fields": ["budget"],
+  "assumptions": [],
+  "next_step": "..."
+}
+
+Rules:
+- Use valid JSON only.
+- The primary target field is the current question, but you may fill related fields if the spoken answer clearly contains them.
+- Keep values concise and operational.
+- Use snake_case field keys.
+- Do not invent missing details.
+"""
+
+
 def _fallback_plan_from_answers(
     answers: Any,
 ) -> tuple[list[ConsultingPlanSection], list[str], str]:
@@ -726,6 +1052,81 @@ def _parse_plan_payload(raw: str) -> tuple[list[ConsultingPlanSection], list[str
     return sections, follow_up_questions, raw_draft
 
 
+def _extract_json_candidate(raw: str) -> str:
+    candidate = raw.strip()
+    if "```" in candidate:
+        candidate = candidate.replace("```json", "```").replace("```JSON", "```")
+        parts = [part.strip() for part in candidate.split("```") if part.strip()]
+        for part in parts:
+            if part.startswith("{") and part.endswith("}"):
+                return part
+    if candidate.startswith("{") and candidate.endswith("}"):
+        return candidate
+    start = candidate.find("{")
+    end = candidate.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return candidate[start : end + 1]
+    return candidate
+
+
+def _parse_intake_suggestions(raw_suggestions: Any) -> list[ConsultingIntakeSuggestion]:
+    suggestions: list[ConsultingIntakeSuggestion] = []
+    if not isinstance(raw_suggestions, list):
+        return suggestions
+    for item in raw_suggestions:
+        if not isinstance(item, dict):
+            continue
+        field_key = str(item.get("field_key") or item.get("fieldKey") or "").strip()
+        if not field_key:
+            continue
+        suggestions.append(
+            ConsultingIntakeSuggestion(
+                field_key=SNAKE_TO_CAMEL_MAP.get(_normalize_field_key(field_key), field_key),
+                value=str(item.get("value") or "").strip(),
+                confidence=max(0.0, min(1.0, float(item.get("confidence") or 0.0))),
+                source_excerpt=str(item.get("source_excerpt") or item.get("sourceExcerpt") or "").strip()
+                or None,
+                status="ready"
+                if float(item.get("confidence") or 0.0) >= 0.78
+                else "review",
+            )
+        )
+    return suggestions
+
+
+def _parse_transcript_import_payload(
+    raw: str,
+    *,
+    base_answers: ConsultingIntakeDraftAnswers,
+) -> tuple[str, ConsultingIntakeDraftAnswers, list[ConsultingIntakeSuggestion], list[str], list[str], str]:
+    candidate = _extract_json_candidate(raw)
+    try:
+        parsed = json.loads(candidate)
+    except json.JSONDecodeError:
+        return ("", *_fallback_transcript_import(transcript=raw, answers=base_answers))
+
+    summary = str(parsed.get("transcript_summary") or parsed.get("transcriptSummary") or "").strip()
+    raw_answers = parsed.get("answers") if isinstance(parsed.get("answers"), dict) else {}
+    merged_answers = _merge_draft_answers(base_answers, raw_answers or {})
+    suggestions = _parse_intake_suggestions(parsed.get("suggested_answers") or parsed.get("suggestedAnswers"))
+    missing_fields = [
+        SNAKE_TO_CAMEL_MAP.get(_normalize_field_key(str(field).strip()), str(field).strip())
+        for field in (parsed.get("missing_fields") or parsed.get("missingFields") or [])
+        if str(field).strip()
+    ]
+    assumptions = [
+        str(item).strip()
+        for item in (parsed.get("assumptions") or [])
+        if str(item).strip()
+    ]
+    next_step = str(parsed.get("next_step") or parsed.get("nextStep") or "").strip()
+    if not next_step:
+        next_step = "Review the extracted intake, resolve missing fields, and continue to planning."
+    if not missing_fields:
+        missing_fields = _missing_fields(merged_answers)
+    return summary, merged_answers, suggestions, missing_fields, assumptions, next_step
+
+
 def _fallback_proposal_from_plan(internal_plan: str, additional_guidance: str | None) -> str:
     summary = _extract_plan_block(internal_plan, ("practice summary",)) or internal_plan.strip().split("\n\n")[0].strip()
     architecture = _extract_plan_block(internal_plan, ("recommended architecture",))
@@ -807,13 +1208,169 @@ def read_client_usage(
     return [ClientLLMUsagePublic.model_validate(row) for row in session.exec(statement).all()]
 
 
+@router.post("/workflow/import-transcript", response_model=ConsultingTranscriptImportResponse)
+async def import_transcript_to_intake(
+    payload: ConsultingTranscriptImportRequest,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> ConsultingTranscriptImportResponse:
+    client = _get_accessible_client(session, current_user, payload.client_id)
+    base_answers = payload.existing_answers or _empty_intake_draft()
+    prompt = _transcript_import_prompt(
+        transcript=payload.transcript,
+        source=payload.source,
+        answers=base_answers,
+    )
+    try:
+        content, token_policy = await _run_guarded_model_call(
+            session=session,
+            current_user=current_user,
+            client=client,
+            operation="transcript_import",
+            system_prompt=SYSTEM_TRANSCRIPT_IMPORT,
+            user_content=prompt,
+            requested_output_tokens=min(max(client.max_output_tokens, 1800), 3200),
+        )
+        (
+            transcript_summary,
+            answers,
+            suggested_answers,
+            missing_fields,
+            assumptions,
+            next_step,
+        ) = _parse_transcript_import_payload(content, base_answers=base_answers)
+    except HTTPException as exc:
+        if exc.status_code != 502:
+            raise
+        transcript_summary = payload.transcript[:600].strip()
+        (
+            answers,
+            suggested_answers,
+            missing_fields,
+            assumptions,
+            next_step,
+        ) = _fallback_transcript_import(transcript=payload.transcript, answers=base_answers)
+        token_policy = _token_policy(session, client)
+
+    return ConsultingTranscriptImportResponse(
+        transcript_summary=transcript_summary or payload.transcript[:600].strip(),
+        answers=answers,
+        suggested_answers=suggested_answers,
+        missing_fields=missing_fields,
+        assumptions=assumptions,
+        next_step=next_step,
+        token_policy=token_policy,
+    )
+
+
+@router.post("/workflow/voice-capture", response_model=ConsultingVoiceCaptureResponse)
+async def capture_voice_answer(
+    session: SessionDep,
+    current_user: CurrentUser,
+    client_id: UUID = Form(...),
+    field_key: str = Form(...),
+    answers_json: str = Form(default="{}"),
+    audio_file: UploadFile = File(...),
+) -> ConsultingVoiceCaptureResponse:
+    client = _get_accessible_client(session, current_user, client_id)
+    try:
+        raw_answers = json.loads(answers_json or "{}")
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="Invalid intake context payload.") from exc
+    base_answers = _draft_from_answers(raw_answers)
+    normalized_field = _normalize_field_key(field_key)
+    if normalized_field not in FIELD_NAME_MAP:
+        raise HTTPException(status_code=400, detail="Unknown intake field.")
+
+    audio_bytes = await audio_file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Audio file is empty.")
+
+    transcript = await transcribe_audio(
+        file_bytes=audio_bytes,
+        file_name=audio_file.filename or "voice-answer.webm",
+        content_type=audio_file.content_type,
+        prompt=(
+            f"Current intake question: {FIELD_NAME_MAP[normalized_field]}. "
+            "Transcribe cleanly, preserving quantities and product names."
+        ),
+    )
+    _record_usage(
+        session=session,
+        current_user=current_user,
+        client=client,
+        operation="voice_transcription",
+        prompt_tokens=estimate_text_tokens(transcript),
+        completion_tokens=0,
+    )
+
+    extraction_prompt = f"""
+Current question: {FIELD_NAME_MAP[normalized_field]}
+Current field key: {normalized_field}
+
+Known intake values:
+{_draft_to_lines(base_answers)}
+
+Spoken answer transcript:
+{transcript}
+""".strip()
+
+    try:
+        content, token_policy = await _run_guarded_model_call(
+            session=session,
+            current_user=current_user,
+            client=client,
+            operation="voice_intake_extract",
+            system_prompt=SYSTEM_VOICE_FIELD_EXTRACT,
+            user_content=extraction_prompt,
+            requested_output_tokens=min(max(client.max_output_tokens, 1200), 2200),
+        )
+        _, answers, suggested_answers, missing_fields, assumptions, next_step = _parse_transcript_import_payload(
+            content,
+            base_answers=base_answers,
+        )
+    except HTTPException as exc:
+        if exc.status_code != 502:
+            raise
+        fallback = _fallback_voice_fill(
+            field_key=normalized_field,
+            transcript=transcript,
+            answers=base_answers,
+        )
+        fallback.token_policy = _token_policy(session, client)
+        return fallback
+
+    active_suggestion = next(
+        (
+            item
+            for item in suggested_answers
+            if _normalize_field_key(item.field_key) == normalized_field
+        ),
+        None,
+    )
+    auto_advance_field = None
+    if active_suggestion and active_suggestion.confidence >= 0.78:
+        auto_advance_field = _next_field_after(normalized_field, answers)
+
+    return ConsultingVoiceCaptureResponse(
+        transcript=transcript,
+        answers=answers,
+        suggested_answers=suggested_answers,
+        missing_fields=missing_fields,
+        assumptions=assumptions,
+        next_step=next_step,
+        auto_advance_field=auto_advance_field,
+        token_policy=token_policy,
+    )
+
+
 @router.post("/workflow/intake-plan", response_model=ConsultingWorkflowPlanResponse)
 async def generate_intake_plan(
     payload: ConsultingWorkflowIntakeRequest,
     session: SessionDep,
     current_user: CurrentUser,
 ) -> ConsultingWorkflowPlanResponse:
-    client = _get_owned_client(session, current_user, payload.client_id)
+    client = _get_accessible_client(session, current_user, payload.client_id)
     prompt = _format_intake_prompt(payload)
     try:
         content, token_policy = await _run_guarded_model_call(
@@ -845,7 +1402,7 @@ async def generate_workflow_proposal(
     session: SessionDep,
     current_user: CurrentUser,
 ) -> ConsultingWorkflowProposalResponse:
-    client = _get_owned_client(session, current_user, payload.client_id)
+    client = _get_accessible_client(session, current_user, payload.client_id)
     prompt = payload.internal_plan.strip()
     if payload.additional_guidance:
         prompt = f"{prompt}\n\nAdditional proposal guidance:\n{payload.additional_guidance.strip()}"
@@ -876,7 +1433,7 @@ async def workflow_chat(
     session: SessionDep,
     current_user: CurrentUser,
 ) -> ConsultingWorkflowChatResponse:
-    client = _get_owned_client(session, current_user, payload.client_id)
+    client = _get_accessible_client(session, current_user, payload.client_id)
     prompt = f"Stage: {payload.stage}\nQuestion: {payload.question.strip()}"
     if payload.context:
         prompt = f"{prompt}\n\nRelevant context:\n{payload.context.strip()}"
